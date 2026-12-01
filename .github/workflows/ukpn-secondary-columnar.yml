@@ -1,0 +1,80 @@
+name: Publish pinned UKPN secondary transformer partitions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ukpn-secondary-columnar.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ukpn-secondary-202612010912
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install pinned dependency
+        run: python -m pip install duckdb==1.3.2
+      - name: Build and verify exact previously audited bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(sha256sum ukpn-secondary/ukpn-secondary-site-transformers.zip | cut -d' ' -f1)" = c75933d86f4872a5f54712c0a945c283bb9038323a2ae9567df51ba3ce1b75c5
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/Ventusltd/gridatlas/655be27d607612b3a767e1408c80e87002f8f2b1/tools/secondary/import_ukpn.py -o "$RUNNER_TEMP/import_ukpn.py"
+          test "$(git hash-object "$RUNNER_TEMP/import_ukpn.py")" = 11f3cf36270ec95e6d952aced98a26ca38c4d97e
+          python "$RUNNER_TEMP/import_ukpn.py" ukpn-secondary/ukpn-secondary-site-transformers.zip --output "$RUNNER_TEMP/ukpn-a"
+          python "$RUNNER_TEMP/import_ukpn.py" ukpn-secondary/ukpn-secondary-site-transformers.zip --output "$RUNNER_TEMP/ukpn-b"
+          diff -qr "$RUNNER_TEMP/ukpn-a" "$RUNNER_TEMP/ukpn-b"
+          cd "$RUNNER_TEMP/ukpn-a"
+          sha256sum --check <<'HASHES'
+          b653eb5575903de1499d8d4baaa72f4947114bdcc9d98e62887804bfaba62f1e  grid_ukpn_secondary.geojson
+          32cb071845049e6955421baa31d59799f5e4c8a24d07271cca01f3833f644991  grid_ukpn_secondary.parquet
+          3c55aeebd0a92cee6fc53d4a13a99de3faf431565832c4dce1e513599fcf0c7e  ukpn_transformers.parquet
+          725fb0c1ab078360b1b09326ab0d91bc00d7f03e4bec8c2a467debc537f7978e  ukpn_sites.parquet
+          HASHES
+      - name: Stage only canonical Parquet and provenance
+        shell: bash
+        run: |
+          set -euo pipefail
+          export CANDIDATE="$RUNNER_TEMP/ukpn-publication"
+          mkdir -p "$CANDIDATE"
+          cp "$RUNNER_TEMP/ukpn-a/"*.parquet "$CANDIDATE/"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          p = Path(os.environ['RUNNER_TEMP']) / 'ukpn-a' / 'manifest.json'
+          m = json.loads(p.read_text())
+          assert (m['source_rows'], m['distinct_sites'], m['map_rows'], m['unplaced_sites']) == (74719,56309,54558,1751)
+          m['compiler_revision'] = '655be27d607612b3a767e1408c80e87002f8f2b1'
+          for artifact in m['artifacts']:
+              artifact['published'] = artifact['path'].endswith('.parquet')
+          m['delivery'] = 'Only Parquet is distributed here; GeoJSON digest is reproducibility evidence, not a published file.'
+          (Path(os.environ['CANDIDATE']) / 'manifest.json').write_text(json.dumps(m, indent=2, ensure_ascii=False)+'\n')
+          PY
+      - name: Publish immutable partition folder without force
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=ukpn-secondary/202612010912
+          test "$GITHUB_REF" = refs/heads/main
+          if test -e "$target"; then
+            diff -qr "$RUNNER_TEMP/ukpn-publication" "$target"
+            echo "Exact generation already published; no mutation."
+            exit 0
+          fi
+          mkdir "$target"
+          cp "$RUNNER_TEMP/ukpn-publication/"* "$target/"
+          git add -- "$target"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Publish reproducible UKPN secondary transformer Parquet 202612010912"
+          git push origin HEAD:main
+          git ls-remote --exit-code origin refs/heads/main
