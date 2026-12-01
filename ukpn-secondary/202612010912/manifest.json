@@ -1,0 +1,46 @@
+{
+  "schema": "gridatlas.ukpn-secondary.v1",
+  "source_sha256": "c75933d86f4872a5f54712c0a945c283bb9038323a2ae9567df51ba3ce1b75c5",
+  "source_revision": "2502549fed826106c70865047a540a170dd68919",
+  "source_url": "https://ukpowernetworks.opendatasoft.com/explore/assets/ukpn-secondary-site-transformers/",
+  "source_updated": "2025-11-27",
+  "acquisition_date": "2026-12-01",
+  "licence": "CC BY 4.0",
+  "attribution": "UK Power Networks, UK Power Networks Secondary Site Transformers, 27 November 2025",
+  "transformation": "Source records retained in original order; exact FLOC group; no coordinate inference; deduplicate map sites, preserve null locations and raw attributes; installed ratings are not headroom.",
+  "duckdb_version": "1.3.2",
+  "source_rows": 74719,
+  "distinct_transformers": 74712,
+  "distinct_sites": 56309,
+  "point_rows": 56685,
+  "map_rows": 54558,
+  "unplaced_sites": 1751,
+  "artifacts": [
+    {
+      "path": "grid_ukpn_secondary.geojson",
+      "bytes": 20793192,
+      "sha256": "b653eb5575903de1499d8d4baaa72f4947114bdcc9d98e62887804bfaba62f1e",
+      "published": false
+    },
+    {
+      "path": "grid_ukpn_secondary.parquet",
+      "bytes": 870439,
+      "sha256": "32cb071845049e6955421baa31d59799f5e4c8a24d07271cca01f3833f644991",
+      "published": true
+    },
+    {
+      "path": "ukpn_transformers.parquet",
+      "bytes": 3930813,
+      "sha256": "3c55aeebd0a92cee6fc53d4a13a99de3faf431565832c4dce1e513599fcf0c7e",
+      "published": true
+    },
+    {
+      "path": "ukpn_sites.parquet",
+      "bytes": 770997,
+      "sha256": "725fb0c1ab078360b1b09326ab0d91bc00d7f03e4bec8c2a467debc537f7978e",
+      "published": true
+    }
+  ],
+  "compiler_revision": "655be27d607612b3a767e1408c80e87002f8f2b1",
+  "delivery": "Only Parquet is distributed here; GeoJSON digest is reproducibility evidence, not a published file."
+}
