@@ -1,0 +1,146 @@
+{
+  "schema": "data-grid-gb.ssen-substations.v1",
+  "publisher": "SSEN Distribution",
+  "catalogue": "https://data.ssen.co.uk/dataset/ssen-substation-data",
+  "resource_id": "336d9720-353c-49d3-8415-11e1cf4a85b9",
+  "api": "https://ckan-prod.sse.datopian.com/api/3/action/datastore_search",
+  "licence": "CC BY 4.0",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/",
+  "retrieved_utc": "2026-12-02T09:18:32.613600+00:00",
+  "source_metadata": {
+    "id": "336d9720-353c-49d3-8415-11e1cf4a85b9",
+    "name": "SSEN Substation Data",
+    "last_modified": "2026-11-30T06:09:49.266894",
+    "datastore_last_updated": null,
+    "hash": "f952b05164f605c460c7e1ed44ddd0f3",
+    "sha256": "810ffa1566963ed0a40a464f2d1d81874e675db6ca36e7c56b2244a91c6aff9d",
+    "url": "https://data-api.ssen.co.uk/dataset/7f67adc3-f979-4a09-b285-2e1858cbf0aa/resource/336d9720-353c-49d3-8415-11e1cf4a85b9/download/20261130_substation_locations_csv.csv",
+    "package_id": "7f67adc3-f979-4a09-b285-2e1858cbf0aa"
+  },
+  "source_fields": [
+    {
+      "id": "_id",
+      "type": "int"
+    },
+    {
+      "id": "owner_name",
+      "type": "text",
+      "info": {
+        "label": "owner_name"
+      }
+    },
+    {
+      "id": "type",
+      "type": "text",
+      "info": {
+        "label": "type"
+      }
+    },
+    {
+      "id": "class",
+      "type": "text",
+      "info": {
+        "label": "class"
+      }
+    },
+    {
+      "id": "number",
+      "type": "text",
+      "info": {
+        "label": "number"
+      }
+    },
+    {
+      "id": "status",
+      "type": "text",
+      "info": {
+        "label": "status"
+      }
+    },
+    {
+      "id": "data_confidence",
+      "type": "text",
+      "info": {
+        "label": "data_confidence"
+      }
+    },
+    {
+      "id": "fence_type",
+      "type": "text",
+      "info": {
+        "label": "fence_type"
+      }
+    },
+    {
+      "id": "operating_area",
+      "type": "text",
+      "info": {
+        "label": "operating_area"
+      }
+    },
+    {
+      "id": "locality",
+      "type": "text",
+      "info": {
+        "label": "locality"
+      }
+    },
+    {
+      "id": "location_x_m",
+      "type": "numeric",
+      "info": {
+        "label": "location_x_m"
+      }
+    },
+    {
+      "id": "location_y_m",
+      "type": "numeric",
+      "info": {
+        "label": "location_y_m"
+      }
+    },
+    {
+      "id": "location_x_mm",
+      "type": "numeric",
+      "info": {
+        "label": "location_x_mm"
+      }
+    },
+    {
+      "id": "location_y_mm",
+      "type": "numeric",
+      "info": {
+        "label": "location_y_mm"
+      }
+    }
+  ],
+  "source_rows": 125961,
+  "distinct_ckan_rows": 125961,
+  "unplaced_or_nonfinite_rows": 33,
+  "owner_counts": [
+    [
+      "SEPD",
+      65744
+    ],
+    [
+      "SHEPD",
+      60217
+    ]
+  ],
+  "source_ndjson_sha256": "f5e752b4a13b4798bb3cddc6677224920a9f802ad2111698e4ddbbe6d17398be",
+  "coordinate_note": "Original provider X/Y metre and millimetre coordinates; CRS not independently confirmed.",
+  "row_order": "10km source-coordinate cells, then CKAN _id",
+  "acquisition_note": "Ordered pagination and beginning/end checks; no transaction-wide snapshot guarantee from CKAN.",
+  "artifacts": [
+    {
+      "path": "ssen_substations.parquet",
+      "bytes": 2867564,
+      "sha256": "9061d0cef02508176028490138c0b4f0299e61e7072d208fc84158c60453f8fa"
+    }
+  ],
+  "verification": {
+    "row_count": 125961,
+    "distinct_ids": 125961,
+    "bidirectional_difference_rows": 0
+  }
+}
