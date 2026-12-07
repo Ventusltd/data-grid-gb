@@ -79,7 +79,7 @@ def snapshot(client, lat, lon, dist_km, now_utc):
         latest = []
         if ref:
             try:
-                for r in client.get_json(MONITOR + '/id/stations/%s/readings' % ref, {'latest': ''}).get('items', []):
+                for r in client.get_json(MONITOR + '/id/stations/%s/readings?latest' % ref).get('items', []):
                     latest.append({'measure': str(r.get('measure', ''))[-80:], 'value': r.get('value'), 'time': r.get('dateTime')})
             except Exception as e:
                 latest.append({'error': str(e)[:160]})

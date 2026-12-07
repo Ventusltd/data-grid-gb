@@ -1,7 +1,7 @@
 """Boxes in British National Grid, conversions to WGS84, and web-mercator tile arithmetic."""
 import math
 
-from pyproj import Transformer
+from pyproj.transformer import TransformerGroup
 
 BNG = 'EPSG:27700'
 WGS84 = 'EPSG:4326'
@@ -13,18 +13,27 @@ _to_wgs = None
 _to_bng = None
 
 
+_note = None
+
+
 def _tf():
-    global _to_wgs, _to_bng
+    """The best available operation each way (OSTN15 when its grid is present, e.g. with PROJ_NETWORK=ON; else Helmert)."""
+    global _to_wgs, _to_bng, _note
     if _to_wgs is None:
-        _to_wgs = Transformer.from_crs(BNG, WGS84, always_xy=True)
-        _to_bng = Transformer.from_crs(WGS84, BNG, always_xy=True)
+        g1 = TransformerGroup(BNG, WGS84, always_xy=True)
+        g2 = TransformerGroup(WGS84, BNG, always_xy=True)
+        # the first operation whose test point comes out finite (a grid that cannot be fetched gives inf)
+        _to_wgs = next(t for t in g1.transformers if all(math.isfinite(v) for v in t.transform(530000.0, 180000.0)))
+        _to_bng = next(t for t in g2.transformers if all(math.isfinite(v) for v in t.transform(-0.1, 51.5)))
+        _note = {'operation': _to_wgs.description,
+                 'grid_operations_unavailable': [op.name for op in g1.unavailable_operations][:3]}
     return _to_wgs, _to_bng
 
 
 def transform_note():
-    """Which BNG to WGS84 operation PROJ used (OSTN15 grid when available, else a Helmert approximation)."""
-    t, _ = _tf()
-    return t.description
+    """Which BNG to WGS84 operation was used, and which better ones were unavailable."""
+    _tf()
+    return dict(_note)
 
 
 def to_wgs84(e, n):
