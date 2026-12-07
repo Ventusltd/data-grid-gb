@@ -332,3 +332,21 @@ class Fallbacks(unittest.TestCase):
         self.assertEqual(man['basemap']['newest_capture'], '2025-04-03')
         self.assertIn('fallback', man['basemap'])
         self.assertEqual(manifest.verify(site.dir), [])
+
+
+class Honesty(unittest.TestCase):
+    def test_unreachable_catalogue_is_failed_not_not_found(self):
+        tmp = tempfile.mkdtemp(prefix='siteimg-down-')
+        self.addCleanup(shutil.rmtree, tmp, True)
+        box = geo.site_box(fixture.SITE)
+
+        class Down(fixture.FakeClient):
+            def post_json(self, url, body):
+                raise RuntimeError('POST %s -> error: ConnectionError' % url)
+        site = pipeline.Site(fixture.SITE, os.path.join(tmp, 'out'), Down([], {'properties': {'datetime': ''}}, box), pipeline.Options(zooms=()), now=fixture.NOW)
+        man = site.build()
+        s2v = [v for v in man['views'] if v['kind'] == 'optical']
+        self.assertEqual([(v['state'], v['title']) for v in s2v], [('failed', 'Sentinel-2: catalogue not reached')])
+        r = [v for v in man['views'] if v['kind'] == 'radar']
+        self.assertEqual(r[0]['state'], 'failed')
+        self.assertEqual(manifest.verify(site.dir), [])

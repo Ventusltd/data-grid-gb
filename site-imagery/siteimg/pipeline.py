@@ -164,6 +164,7 @@ class Site:
                 break               # Planetary Computer is the fallback only
             try:
                 items += stac.search(self.client, endpoint, coll, poly, start, end, query={'eo:cloud_cover': {'lt': 95}})
+                self.s2_reached = True
             except Exception as e:
                 self._err('s2 search %s %s' % (endpoint.split('/')[2], coll), e)
         items = [it for it in stac.dedupe(items) if stac.footprint_cover(it, self.box['polygon_wgs84']) >= 0.98]
@@ -187,8 +188,10 @@ class Site:
                 'checked_newest': checks}
         self.man['sentinel2'] = info
         if newest is None:
+            reached = getattr(self, 's2_reached', False)
             self.views.append(manifest.view('site:%s:s2:newest' % self.site['id'], 'optical',
-                                            'Sentinel-2: no clear picture of the box in the last year', state='not found',
+                                            'Sentinel-2: no clear picture of the box in the last year' if reached else 'Sentinel-2: catalogue not reached',
+                                            state='not found' if reached else 'failed',
                                             date=None, source=stac.EARTH_SEARCH, licence='Copernicus Sentinel data terms',
                                             credit=None))
             return
