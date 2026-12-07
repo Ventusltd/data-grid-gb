@@ -94,6 +94,21 @@ jobs:
               print("\n%d requests: %s\n" % (m["requests"]["count"], json.dumps(m["requests"]["by_host"])))
           print("\nverify:\n```\n" + open(os.path.join(os.environ["RUNNER_TEMP"], "verify.txt")).read() + "```")
           EOF
+          cat "$GITHUB_STEP_SUMMARY"
+          python - <<'EOF'
+          import json, os
+          out = os.path.join(os.environ["RUNNER_TEMP"], "out")
+          for s in json.load(open(os.path.join(out, "index.json")))["sites"]:
+              m = json.load(open(os.path.join(out, s["manifest"])))
+              digest = {"site": s["id"], "box": m["box"]["bounds_bng"], "transform": m["box"]["transform"],
+                        "basemap": {k: m["basemap"].get(k) for k in ("newest_capture", "oldest_capture", "fallback")},
+                        "s2": {k: m["sentinel2"].get(k) for k in ("checked_newest", "checked_baseline", "checked_extra", "change")},
+                        "s1": m.get("sentinel1"), "wayback": [(w["release"], w["publish_date"], w.get("capture_date"), w.get("provider"))
+                                                            for w in (m.get("wayback") or {}).get("versions_with_local_changes", [])],
+                        "flood": m.get("flood"), "errors": m["errors"], "files": len(m["files"]),
+                        "bytes": sum(f["bytes"] for f in m["files"].values())}
+              print("DIGEST " + json.dumps(digest, sort_keys=True))
+          EOF
           exit $rc
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
