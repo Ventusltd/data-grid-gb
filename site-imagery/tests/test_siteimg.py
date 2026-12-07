@@ -128,6 +128,16 @@ class Wayback(unittest.TestCase):
         self.assertEqual(wayback.walk(tm, [30, 25, 20, 15, 10, 5], 16, 1, 1), [20, 10])
         self.assertEqual(asked, [30, 15, 5])
 
+    def test_one_view_per_distinct_capture(self):
+        rows = [{'release': 30, 'publish_date': '2026-11-18', 'capture_date': '2025-06-13', 'provider': 'Vantor'},
+                {'release': 29, 'publish_date': '2026-03-26', 'capture_date': '2025-06-13', 'provider': 'Vantor'},
+                {'release': 20, 'publish_date': '2025-07-31', 'capture_date': '2021-05-13', 'provider': 'Maxar'},
+                {'release': 15, 'publish_date': '2024-05-09', 'capture_date': None, 'provider': None},
+                {'release': 12, 'publish_date': '2023-01-01', 'capture_date': None, 'provider': None}]
+        d = wayback.distinct_captures(rows)
+        self.assertEqual([x['release'] for x in d], [30, 20, 15, 12])
+        self.assertEqual(d[0]['same_capture_releases'], [{'release': 29, 'publish_date': '2026-03-26'}])
+
     def test_publish_and_capture_dates_parse_separately(self):
         rel = wayback.releases({'7': {'itemTitle': 'World Imagery (Wayback 2025-06-12)', 'itemURL': 'u/{level}/{row}/{col}', 'metadataLayerUrl': 'm'}})
         self.assertEqual(rel[0]['publish_date'], '2025-06-12')
