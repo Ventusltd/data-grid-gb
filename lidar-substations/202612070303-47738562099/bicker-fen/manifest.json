@@ -1,0 +1,318 @@
+{
+ "built_utc": "2026-12-07T03:03:32+00:00",
+ "crs": "EPSG:27700",
+ "decoded_input_sha256": "950b87c17e95e45847c1f57fe9b80ae34a9c791f62697b85e741b978675d4e0d",
+ "fetch_evidence": {
+  "osm_network": "URLError: <urlopen error [Errno 101] Network is unreachable>",
+  "source": "Source Cooperative COGs (rebalance-earth/ea-dem); EA service not contacted"
+ },
+ "files": {
+  "classes.png": {
+   "bytes": 8709,
+   "sha256": "2050a773220bcb50f9b96681ac9c6c31441fa2faa0507687afbd3ebb1071418e"
+  },
+  "ground.png": {
+   "bytes": 165659,
+   "sha256": "76ee0116d5835cc7e1570b5993764c1648e0f8cc9b16c5902899d23b266c64c1"
+  },
+  "height.png": {
+   "bytes": 195748,
+   "sha256": "15d1afbcc4d498e774c83654155cf662a7719054b7fcda9f2acfe4f3682f7e26"
+  },
+  "mesh.glb": {
+   "bytes": 1809312,
+   "sha256": "48a71e66e7f5c3caee064ac2f0a0ea98c0db6bca007ece10767b0535737300fe"
+  },
+  "preview.png": {
+   "bytes": 198942,
+   "sha256": "257d93429e8abbd06be91ab7bd1c09ba03e0a5ff9d1868771068035b47311fa5"
+  }
+ },
+ "footprint": {
+  "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+  "estimated": false,
+  "label": "mapped footprint",
+  "licence": "ODbL-1.0",
+  "match": "contains the site point",
+  "rings_bng": [
+   [
+    [
+     519514.16,
+     338472.63
+    ],
+    [
+     519616.92,
+     338372.23
+    ],
+    [
+     519816.68,
+     338576.82
+    ],
+    [
+     519844.09,
+     338603.52
+    ],
+    [
+     519842.54,
+     338658.54
+    ],
+    [
+     519767.24,
+     338730.57
+    ],
+    [
+     519785.36,
+     338748.85
+    ],
+    [
+     519726.38,
+     338807.03
+    ],
+    [
+     519598.83,
+     338676.14
+    ],
+    [
+     519657.11,
+     338619.49
+    ],
+    [
+     519587.66,
+     338548.94
+    ],
+    [
+     519561.06,
+     338574.55
+    ],
+    [
+     519520.26,
+     338532.16
+    ],
+    [
+     519546.89,
+     338505.82
+    ],
+    [
+     519514.16,
+     338472.63
+    ]
+   ]
+  ],
+  "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)"
+ },
+ "geometry_provenance": {
+  "derived": "ground under structures (interpolated, counted in stats.dtm_cells_interpolated); surface gaps of up to 2 cells filled from neighbours (stats.dsm_cells_filled_from_neighbours); the mesh, which merges 1 m columns into boxes",
+  "estimated": "the ground / structure / vegetation classes; the footprint if footprint.estimated is true",
+  "measured": "surface and ground heights at LiDAR returns (height.png where a cell holds a return)",
+  "unavailable": "equipment thinner than the point spacing (busbars, conductors, insulators, bushings); anything built after the survey; cells marked no data. Nothing is invented to fill them: no procedural transformers, gantries or pylons are added"
+ },
+ "input_mode": "dsm_dtm_rasters",
+ "inputs": [
+  {
+   "attribution": "Contains Environment Agency information (c) Environment Agency and/or database right",
+   "decoded_sha256": null,
+   "decoded_sha256_rule": "per 5 km source file: SHA-256 of its decoded Float32 cells, little-endian, rows north to south, before masking (Grid Explorer r5.mjs cellSha256)",
+   "files": [
+    {
+     "decoded_sha256": "5b76955cc86187fadd637e8dcf1dedc8c332d0bfb2c1a9061dc297f029d419f9",
+     "file_box_bng": [
+      515000.0,
+      335000.0,
+      520000.0,
+      340000.0
+     ],
+     "request": {
+      "bytes": 70417528,
+      "method": "GET",
+      "sha256": "58cda3c02440100fe435698b2a797990377d6c01e86b4f732bfe2330ebc4d77f",
+      "status": 200,
+      "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TF13ne_FZ_DSM_1m.tif",
+      "utc": "2026-12-07T03:01:25Z"
+     },
+     "tile": "TF13ne"
+    },
+    {
+     "decoded_sha256": "e31cecc07bba2e905e66739bf786303094a5bee244e16c249bf3454e5006d6a4",
+     "file_box_bng": [
+      520000.0,
+      335000.0,
+      525000.0,
+      340000.0
+     ],
+     "request": {
+      "bytes": 74935311,
+      "method": "GET",
+      "sha256": "b706a1511c8fd7c1b8d5edb1192b9119c3a11e24c511c3a2315d709afe77e120",
+      "status": 200,
+      "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TF23nw_FZ_DSM_1m.tif",
+      "utc": "2026-12-07T03:02:05Z"
+     },
+     "tile": "TF23nw"
+    }
+   ],
+   "licence": "OGL-3.0",
+   "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "product": "LIDAR Composite First Return DSM 1 m, WCS",
+   "source": "Environment Agency (Source Cooperative copy, rebalance-earth/ea-dem)",
+   "survey_year": null,
+   "tile_bng": [
+    518144,
+    337920,
+    520192,
+    339968
+   ],
+   "tile_id": "bng2048-518144-337920",
+   "valid_share": 1.0
+  },
+  {
+   "attribution": "Contains Environment Agency information (c) Environment Agency and/or database right",
+   "decoded_sha256": null,
+   "decoded_sha256_rule": "per 5 km source file: SHA-256 of its decoded Float32 cells, little-endian, rows north to south, before masking (Grid Explorer r5.mjs cellSha256)",
+   "files": [
+    {
+     "decoded_sha256": "d4bb1c43a79ed3c81639cba8ec4a98f3b86102fde9406fc452da4a63102f291f",
+     "file_box_bng": [
+      515000.0,
+      335000.0,
+      520000.0,
+      340000.0
+     ],
+     "request": {
+      "bytes": 69426736,
+      "method": "GET",
+      "sha256": "816b21bfdd65d37ac1bb9cab0fcb11c9330307c982cd962b1284e90652192a6d",
+      "status": 200,
+      "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TF13ne_DTM_1m.tif",
+      "utc": "2026-12-07T03:02:45Z"
+     },
+     "tile": "TF13ne"
+    },
+    {
+     "decoded_sha256": "1e9be5277470a38f85adebb911f9e4ff562e3472de7c0f00da146d7122e09db4",
+     "file_box_bng": [
+      520000.0,
+      335000.0,
+      525000.0,
+      340000.0
+     ],
+     "request": {
+      "bytes": 70192891,
+      "method": "GET",
+      "sha256": "602726ec4bc7d856beb2af4afbbaf37214e3f59c52fa934a2aea4a118982b82e",
+      "status": 200,
+      "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TF23nw_DTM_1m.tif",
+      "utc": "2026-12-07T03:03:25Z"
+     },
+     "tile": "TF23nw"
+    }
+   ],
+   "licence": "OGL-3.0",
+   "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+   "product": "LIDAR Composite DTM 1 m, WCS",
+   "source": "Environment Agency (Source Cooperative copy, rebalance-earth/ea-dem)",
+   "survey_year": null,
+   "tile_bng": [
+    518144,
+    337920,
+    520192,
+    339968
+   ],
+   "tile_id": "bng2048-518144-337920",
+   "valid_share": 1.0
+  }
+ ],
+ "label": "estimated from LiDAR, not a survey",
+ "licences": {
+  "footprint": "ODbL-1.0",
+  "lidar": [
+   "OGL-3.0"
+  ],
+  "note": "LiDAR heights (OGL) and OSM footprints (ODbL 1.0) are kept apart: the rasters and mesh hold only LiDAR-derived values; the footprint rings, from OSM, sit only in this manifest's footprint field"
+ },
+ "mesh": {
+  "axes": "x east, y up, z south; metres",
+  "file": "mesh.glb",
+  "format": "glTF 2.0 binary",
+  "origin_bng": [
+   519679.5,
+   338590.0
+  ],
+  "origin_height_m": 2.05,
+  "primitives": {
+   "ground": {
+    "triangles": 14744,
+    "vertices": 7546
+   },
+   "structure": {
+    "triangles": 35430,
+    "vertices": 28344
+   },
+   "vegetation": {
+    "triangles": 68930,
+    "vertices": 55144
+   }
+  },
+  "simplification": "ground: 5 m grid; structure: 1 m columns merged by 0.5 m height steps; vegetation: merged by 1 m steps"
+ },
+ "not": "Not an engineering survey. Equipment thinner than the point spacing (busbars, conductors, insulators) is not modelled. Classes are estimates.",
+ "pipeline_version": "0.1.0",
+ "raster": {
+  "cell_m": 1.0,
+  "classes_png": "0 no data, 1 ground, 2 structure, 3 vegetation",
+  "crs": "EPSG:27700",
+  "east": 519870.0,
+  "encoding": "Terrarium RGBA PNG; h = R*256 + G + B/256 - 32768; alpha 0 = no data",
+  "ground_png": "ground (DTM; under structures interpolated)",
+  "height": 486,
+  "height_png": "surface (DSM, max of returns)",
+  "north": 338833.0,
+  "pixel_is": "area",
+  "row0": "north",
+  "south": 338347.0,
+  "vstep_m": 0.01,
+  "west": 519489.0,
+  "width": 381
+ },
+ "schema": "data-grid-gb.lidar-substation.v1",
+ "site": {
+  "id": "bicker-fen",
+  "lat": 52.9314045,
+  "lon": -0.2209349,
+  "name": "Bicker Fen",
+  "nation": "England",
+  "operator": "National Grid Electricity Transmission",
+  "source": "GridAtlas grid_substations (OSM point)",
+  "source_feature": {
+   "feature_index": 1326,
+   "original_feature_sha256": "3058704edb5f0865757b41aa860606d51218415d52589ee2ac614d99afcd4a80"
+  },
+  "voltages_kv": [
+   400,
+   132
+  ]
+ },
+ "stats": {
+  "above_ground_threshold_m": 1.0,
+  "area_m2": 185166.0,
+  "cells_ground": 170314,
+  "cells_nodata": 0,
+  "cells_structure": 5751,
+  "cells_vegetation": 9101,
+  "footprint_cells": 68496,
+  "ground_method": "DTM raster",
+  "point_density_per_m2": null,
+  "structure_cells_in_footprint": 3025,
+  "structure_height_m_max": 10.21,
+  "structure_height_m_p50": 2.01,
+  "structure_height_m_p95": 5.38,
+  "veg_method": "roughness >= 1.5 m (rasters only; weak)"
+ },
+ "survey": {
+  "as_built_check": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+  "dates": [],
+  "site_commissioned_year": null,
+  "years": []
+ },
+ "towers": "not sampled: URLError: <urlopen error [Errno 101] Network is unreachable>",
+ "transform_wgs84_to_bng": "unavailable until proj_trans is called"
+}

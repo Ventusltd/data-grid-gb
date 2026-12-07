@@ -1,0 +1,129 @@
+{
+ "label": "estimated from LiDAR, not a survey",
+ "schema": "data-grid-gb.lidar-substation-index.v1",
+ "sites": [
+  {
+   "as_built_check": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "bbox_wgs84": [
+    -0.223841,
+    52.929242,
+    -0.217997,
+    52.933524
+   ],
+   "dir": "bicker-fen",
+   "files": {
+    "classes.png": {
+     "bytes": 8709,
+     "sha256": "2050a773220bcb50f9b96681ac9c6c31441fa2faa0507687afbd3ebb1071418e"
+    },
+    "ground.png": {
+     "bytes": 165659,
+     "sha256": "76ee0116d5835cc7e1570b5993764c1648e0f8cc9b16c5902899d23b266c64c1"
+    },
+    "height.png": {
+     "bytes": 195748,
+     "sha256": "15d1afbcc4d498e774c83654155cf662a7719054b7fcda9f2acfe4f3682f7e26"
+    },
+    "mesh.glb": {
+     "bytes": 1809312,
+     "sha256": "48a71e66e7f5c3caee064ac2f0a0ea98c0db6bca007ece10767b0535737300fe"
+    },
+    "preview.png": {
+     "bytes": 198942,
+     "sha256": "257d93429e8abbd06be91ab7bd1c09ba03e0a5ff9d1868771068035b47311fa5"
+    }
+   },
+   "id": "bicker-fen",
+   "lazy_bytes": 2005060,
+   "licences": [
+    "OGL-3.0"
+   ],
+   "manifest_sha256": "987824b4799430e520724d7987e9f21b3804c91e960c2fe6c856f86b09958d64",
+   "mesh_gzip_bytes": 664314,
+   "mesh_triangles": 119104,
+   "name": "Bicker Fen"
+  },
+  {
+   "as_built_check": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "bbox_wgs84": [
+    0.939486,
+    51.337605,
+    0.941429,
+    51.338807
+   ],
+   "dir": "cleve-hill",
+   "files": {
+    "classes.png": {
+     "bytes": 1525,
+     "sha256": "3d9eee78b6248d7a16b73b825ad2497157c8435ad1548e01c892e39f7b219be2"
+    },
+    "ground.png": {
+     "bytes": 17855,
+     "sha256": "51242818940ad7326055f71c06dd13ef0fcc6fb5068e6bbab3530a15e78604e1"
+    },
+    "height.png": {
+     "bytes": 21923,
+     "sha256": "ab519e76555e706833ab5708b83c845d34144b9dc9756412d91e8286cb724b46"
+    },
+    "mesh.glb": {
+     "bytes": 250896,
+     "sha256": "c66ceb51985e5a3787e911f0ee8ab2341ad63d88ba1a35c306b7a1323d20ca68"
+    },
+    "preview.png": {
+     "bytes": 22494,
+     "sha256": "6edd3e61dde3cb9b59c2262d208f81f42f0ad7cb5dbe925e51829753f7818b67"
+    }
+   },
+   "id": "cleve-hill",
+   "lazy_bytes": 272819,
+   "licences": [
+    "OGL-3.0"
+   ],
+   "manifest_sha256": "f841b523500190edab5e3d31abdc1e7b55307c2cb9351bd891c979b1ce38412b",
+   "mesh_gzip_bytes": 90976,
+   "mesh_triangles": 16210,
+   "name": "Cleve Hill"
+  },
+  {
+   "as_built_check": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "bbox_wgs84": [
+    -1.091378,
+    53.574472,
+    -1.087452,
+    53.576581
+   ],
+   "dir": "thorpe-marsh",
+   "files": {
+    "classes.png": {
+     "bytes": 5529,
+     "sha256": "3dfa51fd032b0634b166066acdb1ef06048d52b533b739506dbd0fb894d54dd1"
+    },
+    "ground.png": {
+     "bytes": 61264,
+     "sha256": "73f1e03249a82145496aefa7871d80e2c88c05396e6a8cd5742496f844956565"
+    },
+    "height.png": {
+     "bytes": 81219,
+     "sha256": "8d7cdc8980e778160bbc84b0932d561ebad5a43915b47453ca28335819cbaff2"
+    },
+    "mesh.glb": {
+     "bytes": 1481996,
+     "sha256": "218618b04afefade9627757d793a1fdc169b6a3a3a9d400801dbed82e8eaa590"
+    },
+    "preview.png": {
+     "bytes": 85302,
+     "sha256": "514dec17958ce4808c6eb8b5ff075cdc7e96e15e92cead42181670d210abe8ce"
+    }
+   },
+   "id": "thorpe-marsh",
+   "lazy_bytes": 1563215,
+   "licences": [
+    "OGL-3.0"
+   ],
+   "manifest_sha256": "6e29cdd80b8848e90c89dc23500dbb47591a6d25063c63c921150db4fff3b0ca",
+   "mesh_gzip_bytes": 523288,
+   "mesh_triangles": 95884,
+   "name": "Thorpe Marsh"
+  }
+ ]
+}
