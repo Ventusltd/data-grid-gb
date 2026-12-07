@@ -1,0 +1,276 @@
+{
+ "finished_utc": "2026-12-07T03:03:32Z",
+ "label": "estimated from LiDAR, not a survey",
+ "requests": [
+  {
+   "bytes": 80851463,
+   "method": "GET",
+   "sha256": "7ed213cfb695ce83e9a7fc755cadab2d741cec9fcc747fc47a6929f3dd3993dc",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/SE50ne_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:53:25Z"
+  },
+  {
+   "bytes": 81849899,
+   "method": "GET",
+   "sha256": "9625eb0c3f4325121bb1a01efdb901bf84aff42c883441276def424c36f3d26b",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/SE60nw_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:54:05Z"
+  },
+  {
+   "bytes": 75275438,
+   "method": "GET",
+   "sha256": "20ff64a3e5da9e593c3b22882210ba893aba941f077a47ea20c40edeb2ce8ca6",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/SE50ne_DTM_1m.tif",
+   "utc": "2026-12-07T02:54:45Z"
+  },
+  {
+   "bytes": 75621416,
+   "method": "GET",
+   "sha256": "b5b2f6c0cfecf1b6ff8c8af1bb0e3eaf5e78c451d6866edc00e65a3399aeb743",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/SE60nw_DTM_1m.tif",
+   "utc": "2026-12-07T02:55:25Z"
+  },
+  {
+   "bytes": 48051347,
+   "method": "GET",
+   "sha256": "a0f517be0b718b6dfb6c6b432abc85ee59175a91cdfa580988d7831c61d0b642",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TR06ne_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:56:05Z"
+  },
+  {
+   "bytes": 48917462,
+   "method": "GET",
+   "sha256": "5cfc7e199a6dab0d49d839385f3b91beda56893b2c98e3311df913b18a0ad1a3",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TR06nw_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:56:45Z"
+  },
+  {
+   "bytes": 63340262,
+   "method": "GET",
+   "sha256": "4c85fd15c1c294b974fec29483d94b75b65c2a8e8c9f7a9543b206640f0f2d0f",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TR06se_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:57:25Z"
+  },
+  {
+   "bytes": 62628189,
+   "method": "GET",
+   "sha256": "44983071f6186386b3944f83f4b26d32ffb54bf5998e27148d42b3e093a1eba2",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TR06sw_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T02:58:05Z"
+  },
+  {
+   "bytes": 47411771,
+   "method": "GET",
+   "sha256": "47456c220cbde6bacd3007fb5100dcf063390cb039d08e13338ced762d527d68",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TR06ne_DTM_1m.tif",
+   "utc": "2026-12-07T02:58:45Z"
+  },
+  {
+   "bytes": 69844495,
+   "method": "GET",
+   "sha256": "4ed5024f99ef2d3e37e940866eeef0a9ad5c5ee07fd5735e13cf4d553af29a06",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TR06nw_DTM_1m.tif",
+   "utc": "2026-12-07T02:59:25Z"
+  },
+  {
+   "bytes": 85460296,
+   "method": "GET",
+   "sha256": "91c6055499f2bea01fc11c6ad9e2c6a3bb3c09b273360cdbe7592e5d14e63048",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TR06se_DTM_1m.tif",
+   "utc": "2026-12-07T03:00:05Z"
+  },
+  {
+   "bytes": 79326807,
+   "method": "GET",
+   "sha256": "dfbdc4bdd644353b72783a428daeb8dce887e232a75fed9dc726f836b1c3da89",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TR06sw_DTM_1m.tif",
+   "utc": "2026-12-07T03:00:45Z"
+  },
+  {
+   "bytes": 70417528,
+   "method": "GET",
+   "sha256": "58cda3c02440100fe435698b2a797990377d6c01e86b4f732bfe2330ebc4d77f",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TF13ne_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T03:01:25Z"
+  },
+  {
+   "bytes": 74935311,
+   "method": "GET",
+   "sha256": "b706a1511c8fd7c1b8d5edb1192b9119c3a11e24c511c3a2315d709afe77e120",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/FZ_DSM/DEFLATE/TF23nw_FZ_DSM_1m.tif",
+   "utc": "2026-12-07T03:02:05Z"
+  },
+  {
+   "bytes": 69426736,
+   "method": "GET",
+   "sha256": "816b21bfdd65d37ac1bb9cab0fcb11c9330307c982cd962b1284e90652192a6d",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TF13ne_DTM_1m.tif",
+   "utc": "2026-12-07T03:02:45Z"
+  },
+  {
+   "bytes": 70192891,
+   "method": "GET",
+   "sha256": "602726ec4bc7d856beb2af4afbbaf37214e3f59c52fa934a2aea4a118982b82e",
+   "status": 200,
+   "url": "https://data.source.coop/rebalance-earth/ea-dem/DTM/DEFLATE/TF23nw_DTM_1m.tif",
+   "utc": "2026-12-07T03:03:25Z"
+  }
+ ],
+ "requests_per_host": {
+  "data.source.coop": 16
+ },
+ "sites": {
+  "bicker-fen": {
+   "as_built": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "cross_check": null,
+   "files": {
+    "classes.png": {
+     "bytes": 8709,
+     "sha256": "2050a773220bcb50f9b96681ac9c6c31441fa2faa0507687afbd3ebb1071418e"
+    },
+    "ground.png": {
+     "bytes": 165659,
+     "sha256": "76ee0116d5835cc7e1570b5993764c1648e0f8cc9b16c5902899d23b266c64c1"
+    },
+    "height.png": {
+     "bytes": 195748,
+     "sha256": "15d1afbcc4d498e774c83654155cf662a7719054b7fcda9f2acfe4f3682f7e26"
+    },
+    "mesh.glb": {
+     "bytes": 1809312,
+     "sha256": "48a71e66e7f5c3caee064ac2f0a0ea98c0db6bca007ece10767b0535737300fe"
+    },
+    "preview.png": {
+     "bytes": 198942,
+     "sha256": "257d93429e8abbd06be91ab7bd1c09ba03e0a5ff9d1868771068035b47311fa5"
+    }
+   },
+   "footprint": "mapped footprint",
+   "id": "bicker-fen",
+   "input_mode": "dsm_dtm_rasters",
+   "nation": "England",
+   "os_tile_5km": "TF13NE",
+   "point_density_per_m2": null,
+   "status": "built",
+   "structure_cells": 3025,
+   "structure_height_m": [
+    2.01,
+    5.38,
+    10.21
+   ],
+   "survey_years": []
+  },
+  "cleve-hill": {
+   "as_built": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "cross_check": null,
+   "files": {
+    "classes.png": {
+     "bytes": 1525,
+     "sha256": "3d9eee78b6248d7a16b73b825ad2497157c8435ad1548e01c892e39f7b219be2"
+    },
+    "ground.png": {
+     "bytes": 17855,
+     "sha256": "51242818940ad7326055f71c06dd13ef0fcc6fb5068e6bbab3530a15e78604e1"
+    },
+    "height.png": {
+     "bytes": 21923,
+     "sha256": "ab519e76555e706833ab5708b83c845d34144b9dc9756412d91e8286cb724b46"
+    },
+    "mesh.glb": {
+     "bytes": 250896,
+     "sha256": "c66ceb51985e5a3787e911f0ee8ab2341ad63d88ba1a35c306b7a1323d20ca68"
+    },
+    "preview.png": {
+     "bytes": 22494,
+     "sha256": "6edd3e61dde3cb9b59c2262d208f81f42f0ad7cb5dbe925e51829753f7818b67"
+    }
+   },
+   "footprint": "mapped footprint",
+   "id": "cleve-hill",
+   "input_mode": "dsm_dtm_rasters",
+   "nation": "England",
+   "os_tile_5km": "TR06SW",
+   "point_density_per_m2": null,
+   "status": "built",
+   "structure_cells": 717,
+   "structure_height_m": [
+    10.47,
+    10.9,
+    13.77
+   ],
+   "survey_years": []
+  },
+  "denny-north": {
+   "id": "denny-north",
+   "nation": "Scotland",
+   "os_tile_5km": "NS88SW",
+   "shown_as": "no measured surface here (not 0 m)",
+   "status": "no_source_automated",
+   "why": "coverage is by phase and patchy and the bucket layout is not yet read by this pipeline; the phase 2 LAZ files are not open (non-commercial) and must not be used"
+  },
+  "pembroke": {
+   "id": "pembroke",
+   "nation": "Wales",
+   "os_tile_5km": "SM90SW",
+   "shown_as": "no measured surface here (not 0 m)",
+   "status": "no_source_automated",
+   "why": "the Welsh Government tile catalogue (WFS above, DTM/DSM 1 m, OGL v3) gives download links per tile, but its link fields and file format are not yet read by this pipeline; a tile URL found there can be passed through manual_urls"
+  },
+  "thorpe-marsh": {
+   "as_built": "unknown: survey year or construction year not established; the current equipment geometry has not been verified and the model may show pre-construction ground",
+   "cross_check": null,
+   "files": {
+    "classes.png": {
+     "bytes": 5529,
+     "sha256": "3dfa51fd032b0634b166066acdb1ef06048d52b533b739506dbd0fb894d54dd1"
+    },
+    "ground.png": {
+     "bytes": 61264,
+     "sha256": "73f1e03249a82145496aefa7871d80e2c88c05396e6a8cd5742496f844956565"
+    },
+    "height.png": {
+     "bytes": 81219,
+     "sha256": "8d7cdc8980e778160bbc84b0932d561ebad5a43915b47453ca28335819cbaff2"
+    },
+    "mesh.glb": {
+     "bytes": 1481996,
+     "sha256": "218618b04afefade9627757d793a1fdc169b6a3a3a9d400801dbed82e8eaa590"
+    },
+    "preview.png": {
+     "bytes": 85302,
+     "sha256": "514dec17958ce4808c6eb8b5ff075cdc7e96e15e92cead42181670d210abe8ce"
+    }
+   },
+   "footprint": "mapped footprint",
+   "id": "thorpe-marsh",
+   "input_mode": "dsm_dtm_rasters",
+   "nation": "England",
+   "os_tile_5km": "SE60NW",
+   "point_density_per_m2": null,
+   "status": "built",
+   "structure_cells": 3129,
+   "structure_height_m": [
+    5.75,
+    8.54,
+    10.22
+   ],
+   "survey_years": []
+  }
+ },
+ "started_utc": "2026-12-07T02:53:25Z"
+}
