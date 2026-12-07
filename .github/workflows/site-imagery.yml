@@ -1,0 +1,103 @@
+# Dated site views of a 5 x 5 km box round REPD projects (site-imagery/). By hand only: Actions tab -> site-imagery ->
+# Run workflow. It runs the offline tests first, then fetches free imagery and flood context for the named sites,
+# verifies every product (SHA-256, licence lines, "not live", newer-than-basemap claims), and uploads the products as
+# a workflow artifact. It commits nothing, pushes nothing and publishes nothing; storing a generation in the
+# repository or as a Release is a separate, reviewed step.
+# It runs here because the agent shell that wrote it cannot reach the imagery or Environment Agency hosts.
+# Sources: Element 84 Earth Search (AWS open data) and Microsoft Planetary Computer (anonymous) for Copernicus
+# Sentinel-2 and Sentinel-1; Esri World Imagery Wayback (listed, never copied); Environment Agency open data.
+# No account, key or secret is used. Nothing is bought or tasked.
+name: site-imagery
+
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'comma-separated site ids from site-imagery/sites.pilot.json'
+        default: 'repd-6557,repd-6502'
+      lookback_days:
+        description: 'days back to look for the newest clear scene (7-365)'
+        default: '120'
+      max_box_cloud:
+        description: 'largest cloud share inside the box for a clear scene (0-0.5)'
+        default: '0.10'
+      extra_scenes:
+        description: 'extra dated optical scenes to flick through (0-4)'
+        default: '2'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: site-imagery
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: site-imagery
+    env:
+      IDS: ${{ github.event.inputs.ids }}
+      LOOKBACK: ${{ github.event.inputs.lookback_days }}
+      MAXCLOUD: ${{ github.event.inputs.max_box_cloud }}
+      EXTRA: ${{ github.event.inputs.extra_scenes }}
+      PROJ_NETWORK: 'ON'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Check the inputs
+        run: |
+          echo "$IDS" | grep -Eq '^[a-z0-9,-]+$' || { echo "::error::ids: lower-case ids and commas only"; exit 1; }
+          echo "$LOOKBACK" | grep -Eq '^[0-9]{1,3}$' || { echo "::error::lookback_days must be a whole number"; exit 1; }
+          echo "$MAXCLOUD" | grep -Eq '^0(\.[0-9]{1,3})?$' || { echo "::error::max_box_cloud must look like 0.10"; exit 1; }
+          echo "$EXTRA" | grep -Eq '^[0-4]$' || { echo "::error::extra_scenes must be 0-4"; exit 1; }
+      - name: Install hash-pinned dependencies
+        run: python -m pip install --require-hashes '--only-binary=:all:' -r requirements.lock
+      - name: Offline tests first (synthetic fixture, no network)
+        run: python -m unittest discover -s tests -v
+      - name: Offline fixture build and verify (fails closed)
+        run: |
+          python -m siteimg fixture "$RUNNER_TEMP/fixture-out"
+          python -m siteimg verify "$RUNNER_TEMP/fixture-out"
+      - name: Fetch and build the sites (one view's failure is recorded as its state, never drawn empty)
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          python -m siteimg build --sites sites.pilot.json --ids "$IDS" --out "$RUNNER_TEMP/out" \
+            --lookback-days "$LOOKBACK" --max-box-cloud "$MAXCLOUD" --extra-scenes "$EXTRA"
+      - name: Verify, index and summarise
+        run: |
+          set +e
+          python -m siteimg verify "$RUNNER_TEMP/out" | tee "$RUNNER_TEMP/verify.txt"
+          rc=${PIPESTATUS[0]}
+          python -m siteimg index "$RUNNER_TEMP/out"
+          python - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          out = os.path.join(os.environ["RUNNER_TEMP"], "out")
+          idx = json.load(open(os.path.join(out, "index.json")))
+          print("## Site views (dated, sourced, additive; not live)\n")
+          for s in idx["sites"]:
+              m = json.load(open(os.path.join(out, s["manifest"])))
+              print("### %s (REPD %s)\n" % (s["id"], s["repd_ref"]))
+              print("Basemap newest capture: %s. [GridAtlas](%s)\n" % (m["basemap"].get("newest_capture"), s["gridatlas_deep_link"]))
+              print("| kind | state | date | newer than basemap | title |\n|---|---|---|---|---|")
+              for v in m["views"]:
+                  print("| %s | %s | %s | %s | %s |" % (v["kind"], v["state"], v.get("date") or "-", v.get("newer_than_basemap"), v["title"]))
+              for e in m["errors"]:
+                  print("\n- error in %s: %s" % (e["step"], e["error"]))
+              print("\n%d requests: %s\n" % (m["requests"]["count"], json.dumps(m["requests"]["by_host"])))
+          print("\nverify:\n```\n" + open(os.path.join(os.environ["RUNNER_TEMP"], "verify.txt")).read() + "```")
+          EOF
+          exit $rc
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: site-imagery-${{ github.run_id }}
+          path: ${{ runner.temp }}/out/
+          retention-days: 30

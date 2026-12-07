@@ -1,0 +1,37 @@
+{
+ "schema": "data-grid-gb.site-imagery-sites.v1",
+ "note": "Pilot sites keyed by REPD id. Points are the REPD Q3 2026 easting and northing as carried by Pipeline News V9.56 (globalgrid2050 uk_renewables_pipeline/202611191418/data/v9.1/projects). Anchors decide the 5 x 5 km box (siteimg/geo.py site_box): the REPD point is not the site.",
+ "sites": [
+  {
+   "id": "repd-6557",
+   "repd_ref": "6557",
+   "related_repd_refs": ["7175"],
+   "name": "Little Crow Solar Park",
+   "technology": "solar",
+   "capacity_mw": 150.0,
+   "status": "Awaiting Construction (REPD Q3 2026)",
+   "planning_ref": "EN010101",
+   "source": "DESNZ REPD Q3 2026 via Pipeline News V9.56 part-001.json and part-002.json; survey box from gridatlas test/dated-imagery-202609110959 (e7f9425a)",
+   "anchors": [
+    {"role": "REPD 6557, primary point", "easting": 491554.0, "northing": 409765.0, "lat": 53.5765024, "lon": -0.6187552},
+    {"role": "REPD 7175, same development", "easting": 493116.0, "northing": 412070.0, "lat": 53.5969396, "lon": -0.5944854},
+    {"role": "September 2026 survey box, south-west corner (gridatlas e7f9425a)", "easting": 493247.0, "northing": 408949.0},
+    {"role": "September 2026 survey box, north-east corner (gridatlas e7f9425a)", "easting": 495481.0, "northing": 410899.0}
+   ]
+  },
+  {
+   "id": "repd-6502",
+   "repd_ref": "6502",
+   "related_repd_refs": ["7856"],
+   "name": "Cleve Hill Solar Project",
+   "technology": "solar",
+   "capacity_mw": 373.0,
+   "status": "Operational (REPD Q3 2026; operational July 2025)",
+   "planning_ref": "EN010085",
+   "source": "DESNZ REPD Q3 2026 via Pipeline News V9.56 part-001.json (6502 and 7856 share the point)",
+   "anchors": [
+    {"role": "REPD 6502, primary point (7856 shares it)", "easting": 603057.0, "northing": 163995.0, "lat": 51.338767, "lon": 0.913885}
+   ]
+  }
+ ]
+}
