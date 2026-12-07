@@ -221,6 +221,33 @@ class TestManifest(unittest.TestCase):
                            inputs=[], survey={}, margin_m=5.0)
 
 
+class TestFenceRule(unittest.TestCase):
+    def test_trees_inside_a_mapped_fence_are_drawn_as_built_forms(self):
+        from lidarsub.pipeline import build_site
+        rng = np.random.default_rng(5)
+        dtm = np.full((50, 50), 3.0)                               # grid 0..50 m: the fence 10..40 plus a 10 m margin
+        dsm = dtm.copy()
+        dsm[20:30, 20:30] = 3 + rng.uniform(2, 9, (10, 10))      # rough, inside the fence (rows 20-30 = y 20-30 m)
+        dsm[1:8, 42:49] = 3 + rng.uniform(2, 9, (7, 7))           # rough, outside the fence (y 42-49 m, x 42-49 m): trees
+        ring = [[[10, 10], [40, 10], [40, 40], [10, 40], [10, 10]]]
+        with tempfile.TemporaryDirectory() as td:
+            for built, est in ((True, False), (False, False), (True, True)):
+                m = build_site({"id": "t"}, {"rings_bng": ring, "estimated": est, "source": "test"}, Path(td) / f"{built}{est}",
+                               rasters={"dsm": dsm, "dtm": dtm}, inputs=[{"licence": "OGL-3.0", "attribution": "a"}],
+                               survey={}, margin_m=10.0, fence_built=built)
+                cls = read_png((Path(td) / f"{built}{est}" / "classes.png").read_bytes())[..., 0]
+                inside_rough = cls[21:29, 21:29]               # rows run north to south
+                outside_rough = cls[2:7, 43:48]
+                if built and not est:
+                    self.assertTrue((inside_rough[inside_rough > 1] == STRUCTURE).all())
+                    self.assertGreater(m["stats"]["vegetation_cells_in_fence_drawn_as_built"], 0)
+                    self.assertGreater((outside_rough == VEGETATION).mean(), 0.5, "trees outside the fence stay trees")
+                else:
+                    self.assertEqual(m["stats"]["vegetation_cells_in_fence_drawn_as_built"], 0)
+                    self.assertGreater((inside_rough == VEGETATION).mean(), 0.3)
+            self.assertIn("inside a mapped fence", m["geometry_provenance"]["estimated"])
+
+
 class TestRasterFallback(unittest.TestCase):
     def test_rasters(self):
         g = Grid(0, 30, 1.0, 30, 30)
