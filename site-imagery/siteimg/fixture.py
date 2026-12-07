@@ -9,10 +9,9 @@ import os
 
 import numpy as np
 import rasterio
-from pyproj import Transformer
 from rasterio.transform import from_origin
 
-from . import flood, pipeline, stac, wayback
+from . import flood, geo, pipeline, stac, wayback
 
 NOW = dt.datetime(2026, 12, 7, 1, 0, 0, tzinfo=dt.timezone.utc)
 UTM = 'EPSG:32630'
@@ -33,7 +32,7 @@ CAPTURE = {'20': 1743638400000, '10': 1660521600000}       # 2025-04-03 and 2022
 
 
 def _extent_utm(box, pad=1000):
-    t = Transformer.from_crs('EPSG:27700', UTM, always_xy=True)
+    t = geo.finite_transformer('EPSG:27700', UTM, (493000.0, 410000.0))
     b = box['bounds_bng']
     xs, ys = zip(*[t.transform(x, y) for x in (b[0], b[2]) for y in (b[1], b[3])])
     return min(xs) - pad, min(ys) - pad, max(xs) + pad, max(ys) + pad
@@ -81,7 +80,7 @@ def make_scenes(folder, box):
 
 
 def _poly_lonlat(ext):
-    t = Transformer.from_crs(UTM, 'EPSG:4326', always_xy=True)
+    t = geo.finite_transformer(UTM, 'EPSG:4326', (640000.0, 5940000.0))
     pts = [t.transform(x, y) for x, y in ((ext[0], ext[1]), (ext[2], ext[1]), (ext[2], ext[3]), (ext[0], ext[3]))]
     return [list(p) for p in pts] + [list(pts[0])]
 

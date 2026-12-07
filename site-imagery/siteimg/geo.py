@@ -30,6 +30,12 @@ def _tf():
     return _to_wgs, _to_bng
 
 
+def finite_transformer(src, dst, test_xy):
+    """The best operation from src to dst whose test point comes out finite (an unfetchable grid gives inf)."""
+    return next(t for t in TransformerGroup(src, dst, always_xy=True).transformers
+                if all(math.isfinite(v) for v in t.transform(*test_xy)))
+
+
 def transform_note():
     """Which BNG to WGS84 operation was used, and which better ones were unavailable."""
     _tf()

@@ -83,7 +83,8 @@ def verify(site_dir):
     if not os.path.exists(p):
         return ['no manifest.json']
     try:
-        man = json.load(open(p, encoding='utf-8'))
+        with open(p, encoding='utf-8') as f:
+            man = json.load(f)
     except ValueError as e:
         return ['manifest.json does not parse: %s' % e]
     probs = []

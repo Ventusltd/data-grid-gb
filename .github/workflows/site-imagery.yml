@@ -44,7 +44,10 @@ jobs:
       LOOKBACK: ${{ github.event.inputs.lookback_days }}
       MAXCLOUD: ${{ github.event.inputs.max_box_cloud }}
       EXTRA: ${{ github.event.inputs.extra_scenes }}
-      PROJ_NETWORK: 'ON'
+      # No PROJ_NETWORK: on run 47734599681 the OSTN15 grid could not be fetched and PROJ returned infinity.
+      # The Helmert approximation (about 5 m, half a 10 m pixel) is used by pyproj and GDAL alike, and each
+      # manifest records the operation (box.transform).
+      PROJ_NETWORK: 'OFF'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
