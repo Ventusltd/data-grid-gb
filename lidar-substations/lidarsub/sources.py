@@ -29,14 +29,15 @@ SOURCES = {
         "nation": "England",
         "products": {
             "point_cloud": "National LIDAR Programme point cloud (LAZ), via the EA survey catalogue",
-            "dsm": "LIDAR Composite DSM (first return) 1 m, WCS",
+            "dsm": "LIDAR Composite DSM (last return) 1 m, WCS",
             "dtm": "LIDAR Composite DTM 1 m, WCS",
         },
         "catalogue": "https://environment.data.gov.uk/backend/catalog/api/tiles/collections/survey/search",
         "wcs": {
             "dtm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs",
-            "dsm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-first-return-dsm-1m/wcs",
+            "dsm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-last-return-dsm-1m/wcs",
         },
+        "survey_index": "https://environment.data.gov.uk/spatialdata/survey-index-files/ogc/features/v1",
         "wcs_coverage_hint": {"dtm": "13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m"},
         "licence": "OGL-3.0",
         "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
@@ -96,6 +97,7 @@ class Polite:
                 stream_to: Path | None = None) -> dict:
         host = urllib.parse.urlparse(url).netloc
         backoff = 300.0
+        transient = 0
         while True:
             if self.count.get(host, 0) >= self.cap:
                 raise Refused(f"per-run cap of {self.cap} requests to {host} reached; remaining work is listed, "
@@ -132,6 +134,10 @@ class Polite:
             except urllib.error.HTTPError as e:
                 rec["status"] = e.code
                 self.log.append(rec)
+                if e.code in (500, 502, 503, 504) and transient < 2:
+                    transient += 1
+                    self.sleep(60.0 * transient)
+                    continue
                 if e.code in (403, 429):
                     if backoff > 3600:
                         raise Refused(f"{host} refused after the 1-hour pause; a person must restart") from e
@@ -225,7 +231,18 @@ def extract_laz(path: Path, dest: Path) -> list[Path]:
     return out
 
 
+_COVERAGE_CACHE: dict = {}
+
+
 def wcs_coverage_id(http: Polite, base: str, want: str, hint: str | None = None) -> str:
+    """CoverageId from GetCapabilities, asked once per base per run (rule R5: no repeated requests)."""
+    key = (base, want)
+    if key not in _COVERAGE_CACHE:
+        _COVERAGE_CACHE[key] = _wcs_coverage_id(http, base, want, hint)
+    return _COVERAGE_CACHE[key]
+
+
+def _wcs_coverage_id(http: Polite, base: str, want: str, hint: str | None = None) -> str:
     res = http.request(f"{base}?service=WCS&version=2.0.1&request=GetCapabilities", timeout=120)
     ids = re.findall(r"<wcs:CoverageId>([^<]+)</wcs:CoverageId>", res["body"].decode("utf-8", "replace"))
     for i in ids:
@@ -264,3 +281,46 @@ def decoded_sha256(*arrays: np.ndarray) -> str:
     for a in arrays:
         h.update(np.ascontiguousarray(a).tobytes())
     return h.hexdigest()
+
+
+_SURVEY_COLLECTIONS: dict = {}
+
+
+def ea_survey_years(http: Polite, bb_wgs84: tuple[float, float, float, float]) -> dict:
+    """Best effort: survey years under a box from the EA survey index (OGC API Features). Never fatal.
+    Returns {'years': [...], 'evidence': {...}}; years stay empty (unknown) when nothing can be read."""
+    base = SOURCES["ea"]["survey_index"]
+    ev: dict = {"base": base}
+    try:
+        if "ids" not in _SURVEY_COLLECTIONS:
+            res = http.request(f"{base}/collections?f=json", headers={"Accept": "application/json"}, timeout=120)
+            cols = json.loads(res["body"]).get("collections", [])
+            _SURVEY_COLLECTIONS["ids"] = [c.get("id") for c in cols if c.get("id")]
+            _SURVEY_COLLECTIONS["record"] = res["record"]
+        ids = _SURVEY_COLLECTIONS["ids"]
+        ev["collections"] = ids[:40]
+        pick = [i for i in ids if re.search(r"lidar", i, re.I) and re.search(r"composite|dsm|national", i, re.I)]
+        pick = pick or [i for i in ids if re.search(r"lidar", i, re.I)]
+        if not pick:
+            ev["why"] = "no LiDAR collection in the survey index"
+            return {"years": [], "evidence": ev}
+        cid = pick[0]
+        bbs = ",".join(f"{v:.6f}" for v in bb_wgs84)
+        res = http.request(f"{base}/collections/{urllib.parse.quote(cid)}/items?f=json&limit=50&bbox={bbs}",
+                           headers={"Accept": "application/geo+json"}, timeout=120)
+        feats = json.loads(res["body"]).get("features", [])
+        years = set()
+        props_seen = []
+        for f in feats:
+            pr = f.get("properties", {}) or {}
+            props_seen.append({k: pr[k] for k in list(pr)[:12]})
+            for k, v in pr.items():
+                if re.search(r"year|date|flown|survey", k, re.I):
+                    m = re.search(r"(19|20)\d\d", str(v))
+                    if m:
+                        years.add(int(m.group(0)))
+        ev.update(collection=cid, request=res["record"], features=len(feats), sample_properties=props_seen[:3])
+        return {"years": sorted(years), "evidence": ev}
+    except Exception as e:  # noqa: BLE001 - recorded; unknown stays unknown
+        ev["error"] = f"{type(e).__name__}: {e}"
+        return {"years": [], "evidence": ev}

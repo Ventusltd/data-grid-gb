@@ -83,13 +83,22 @@ def _site_footprint(http, site, network: bool) -> tuple[dict, str]:
     return fp, desc
 
 
+_STATE: dict = {}
+
+
 def _fetch_points_ea(http, rings_bng, work: Path, network: bool):
     from .sources import SOURCES, ea_catalogue, ea_point_cloud_choices, extract_laz
     card = SOURCES["ea"]
     bb = bbox(rings_bng, 25.0)
     poly = [[list(bng_to_wgs84(x, y, network)) for x, y in
              [(bb[0], bb[1]), (bb[2], bb[1]), (bb[2], bb[3]), (bb[0], bb[3]), (bb[0], bb[1])]]]
-    cat = ea_catalogue(http, poly)
+    if _STATE.get("catalogue_off"):
+        return None, {"why": "EA catalogue disabled for this run after an earlier failure: " + _STATE["catalogue_off"]}
+    try:
+        cat = ea_catalogue(http, poly)
+    except Exception as ex:  # noqa: BLE001 - recorded; falls back to the DSM/DTM rasters
+        _STATE["catalogue_off"] = f"{type(ex).__name__}: {ex}"
+        return None, {"why": "EA catalogue request failed: " + _STATE["catalogue_off"]}
     (work / "ea-catalogue.json").write_text(json.dumps(cat["json"], indent=1))
     choices = ea_point_cloud_choices(cat["json"])
     if not choices:
@@ -182,7 +191,14 @@ def cmd_fetch_build(a) -> int:
                             evidence["why_points_empty"] = "downloaded tiles held no points inside the site box"
                     if points is None:
                         rasters, inputs = _fetch_rasters_ea(http, fp["rings_bng"], 1.0)
-                        years = []
+                        from .sources import ea_survey_years
+                        bbw = bbox(fp["rings_bng"], 25.0)
+                        w, s_ = bng_to_wgs84(bbw[0], bbw[1]); e_, n_ = bng_to_wgs84(bbw[2], bbw[3])
+                        sy = ea_survey_years(http, (w, s_, e_, n_))
+                        years = [str(y) for y in sy["years"]]
+                        evidence["survey_index"] = sy["evidence"]
+                        for i in inputs:
+                            i["survey_years_under_site"] = sy["years"] or None
                 else:
                     status.update(status="no_source_automated", why=card.get("why_not"),
                                   shown_as="no measured surface here (not 0 m)")
