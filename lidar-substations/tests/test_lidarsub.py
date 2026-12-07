@@ -292,6 +292,30 @@ class TestSources(unittest.TestCase):
         backoffs = [s for s in sleeps if s >= 300]
         self.assertEqual(backoffs, [300, 600, 1200, 2400])
 
+    def test_transient_5xx_is_retried_twice(self):
+        err = lambda: urllib.error.HTTPError("https://h.example", 502, "bad gateway", {}, None)
+        http, sleeps = self.make([err(), err(), b"ok"])
+        self.assertEqual(http.request("https://h.example/x")["body"], b"ok")
+        http2, _ = self.make([err(), err(), err()])
+        with self.assertRaises(urllib.error.HTTPError):
+            http2.request("https://h.example/x")
+
+    def test_survey_years_best_effort(self):
+        sources._SURVEY_COLLECTIONS.clear()
+        cols = json.dumps({"collections": [{"id": "rivers"}, {"id": "lidar-composite-dsm-index"}]}).encode()
+        items = json.dumps({"features": [{"properties": {"survey_year": "2019"}},
+                                         {"properties": {"flown_date": "2021-04-03"}}]}).encode()
+        http, _ = self.make([cols, items])
+        r = sources.ea_survey_years(http, (-1.1, 53.5, -1.0, 53.6))
+        self.assertEqual(r["years"], [2019, 2021])
+        self.assertEqual(r["evidence"]["collection"], "lidar-composite-dsm-index")
+        sources._SURVEY_COLLECTIONS.clear()
+        http, _ = self.make([b"not json"])
+        r = sources.ea_survey_years(http, (0, 0, 1, 1))
+        self.assertEqual(r["years"], [])
+        self.assertIn("error", r["evidence"])
+        sources._SURVEY_COLLECTIONS.clear()
+
     def test_pick_footprint_prefers_containing_polygon(self):
         doc = {"elements": [
             {"type": "way", "id": 1, "tags": {"power": "substation"},
