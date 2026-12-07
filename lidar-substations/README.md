@@ -8,6 +8,13 @@ insulators are thinner than the point spacing, so they are not modelled. Every c
 vegetation) is an estimate. A survey flown before a site was built shows the ground before construction. The
 manifest says so, and where either year is unknown it says the model may show pre-construction ground.
 
+## Target: a visitor's-eye model
+
+The aim is the site's shapes and heights as the LiDAR surface shows them: buildings, transformer blocks, gantries,
+fences and pylons as solid forms, sitting on the ground under the satellite picture. No item of equipment is
+identified or labelled, and nothing procedural is added. The only split is coarse: ground, built forms and trees.
+It lets a viewer colour trees green and keeps them from looking like buildings.
+
 ## What each model says about itself
 
 Each manifest has a `geometry_provenance` section that lists which geometry is measured, derived, estimated or
