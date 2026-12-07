@@ -3,8 +3,8 @@
 #           beyond installing the hash-pinned wheels.
 #   build - by hand only (Actions tab -> lidar-substations -> Run workflow): fetches OSM footprints and LiDAR for the
 #           named sites under rule R5's pacing (ventus-grid-engine docs/site-tile.md), builds, verifies, and uploads
-#           the products as a workflow artifact. It commits nothing and publishes nothing; storing a generation in
-#           the repository or as a Release is a separate, reviewed step.
+#           the products as a workflow artifact. With snapshot=true it also pushes the verified products to a new
+#           branch lidar/snapshot-<run> (never main), so a pull request can store them in the repository after review.
 # The fetch runs here because the agent shell that wrote the pipeline cannot reach the LiDAR hosts.
 name: lidar-substations
 
@@ -31,6 +31,9 @@ on:
       interval:
         description: 'seconds between requests to the same host (rule R5: at least 40)'
         default: '40'
+      snapshot:
+        description: 'true = push verified products to branch lidar/snapshot-<run> for a reviewed pull request (never main)'
+        default: 'false'
 
 permissions:
   contents: read
@@ -77,6 +80,8 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    permissions:
+      contents: write        # only for the optional snapshot branch; nothing is pushed to main
     defaults:
       run:
         working-directory: lidar-substations
@@ -85,6 +90,7 @@ jobs:
       MANUAL_URLS: ${{ github.event.inputs.manual_urls }}
       CAP: ${{ github.event.inputs.cap }}
       INTERVAL: ${{ github.event.inputs.interval }}
+      SNAPSHOT: ${{ github.event.inputs.snapshot }}
       PROJ_NETWORK: 'ON'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -96,6 +102,7 @@ jobs:
           echo "$IDS" | grep -Eq '^[a-z0-9,-]*$' || { echo "::error::ids: lower-case ids and commas only"; exit 1; }
           echo "$CAP" | grep -Eq '^[0-9]{1,2}$' && [ "$CAP" -le 16 ] || { echo "::error::cap must be 1-16"; exit 1; }
           echo "$INTERVAL" | grep -Eq '^[0-9]+$' && [ "$INTERVAL" -ge 40 ] || { echo "::error::interval must be >= 40"; exit 1; }
+          case "$SNAPSHOT" in true|false) ;; *) echo "::error::snapshot must be true or false"; exit 1;; esac
       - name: Install hash-pinned dependencies
         run: python -m pip install --require-hashes '--only-binary=:all:' -r requirements.lock
       - name: Offline tests first
@@ -115,16 +122,43 @@ jobs:
           import json, os
           r = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "out", "run-report.json")))
           print("## LiDAR substations (estimated from LiDAR, not a survey)\n")
-          print("| site | status | input | structure cells | points per m2 | bytes |\n|---|---|---|---|---|---|")
+          print("| site | status | input | survey years | structure cells | height p50/p95/max m | OSM buildings seen | towers | bytes |")
+          print("|---|---|---|---|---|---|---|---|---|")
           for k, s in r["sites"].items():
               b = sum(f["bytes"] for f in s.get("files", {}).values()) or "-"
-              print(f"| {k} | {s['status']} | {s.get('input_mode', '-')} | {s.get('structure_cells', '-')} | "
-                    f"{s.get('point_density_per_m2', '-')} | {b} |")
+              cc = s.get("cross_check") or {}
+              seen = f"{cc.get('osm_buildings_seen', '-')}/{cc.get('osm_buildings', '-')}" if cc else "-"
+              print(f"| {k} | {s['status']} | {s.get('input_mode', '-')} | {s.get('survey_years', '-')} | "
+                    f"{s.get('structure_cells', '-')} | {s.get('structure_height_m', '-')} | {seen} | "
+                    f"{s.get('towers', '-')} | {b} |")
               if s["status"] != "built":
-                  print(f"|  | {s.get('why') or s.get('error')} | | | | |")
+                  print(f"|  | {s.get('why') or s.get('error')} | | | | | | | |")
           print(f"\n{len(r['requests'])} requests recorded in run-report.json.")
           EOF
           cat "$GITHUB_STEP_SUMMARY"
+      - name: Push verified products to a snapshot branch (snapshot=true only; never main)
+        if: env.SNAPSHOT == 'true'
+        env:
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          # keep only complete site folders, then require verify to pass (fails closed; no built site = no snapshot)
+          for d in "$out"/*/; do [ -e "$d/manifest.json" ] || rm -rf "$d"; done
+          python -m lidarsub verify "$out"
+          cd "$GITHUB_WORKSPACE"
+          target="lidar-substations/$(date -u +%Y%m%d%H%M)-${RUN_ID}"
+          test ! -e "$target"
+          mkdir -p "$target"
+          cp -r "$out/." "$target/"
+          du -sh "$target"
+          branch="lidar/snapshot-${RUN_ID}"
+          git checkout -b "$branch"
+          git add -- "$target"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -m "lidar-substations: verified products of run ${RUN_ID} (estimated from LiDAR, not a survey)"
+          git push origin "HEAD:refs/heads/${branch}"
+          echo "Snapshot branch: ${branch} (open a pull request to store it; the coordinator merges)" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

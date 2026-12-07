@@ -29,16 +29,23 @@ SOURCES = {
         "nation": "England",
         "products": {
             "point_cloud": "National LIDAR Programme point cloud (LAZ), via the EA survey catalogue",
-            "dsm": "LIDAR Composite DSM (last return) 1 m, WCS",
+            "dsm": "LIDAR Composite First Return DSM 1 m, WCS",
+            "dsm_last": "LIDAR Composite DSM (last return) 1 m, WCS",
             "dtm": "LIDAR Composite DTM 1 m, WCS",
         },
         "catalogue": "https://environment.data.gov.uk/backend/catalog/api/tiles/collections/survey/search",
         "wcs": {
             "dtm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-terrain-model-dtm-1m/wcs",
-            "dsm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-last-return-dsm-1m/wcs",
+            "dsm": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-first-return-dsm-1m/wcs",
+            "dsm_last": "https://environment.data.gov.uk/spatialdata/lidar-composite-digital-surface-model-last-return-dsm-1m/wcs",
         },
         "survey_index": "https://environment.data.gov.uk/spatialdata/survey-index-files/ogc/features/v1",
-        "wcs_coverage_hint": {"dtm": "13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m"},
+        # Coverage ids and envelopes from the services' GetCapabilities, as recorded in Grid Explorer's
+        # mod/lidar-stream/r5.mjs (globalgrid2050@dafbee5a; DSM checked 27 Sept 2026). With an id known, no
+        # GetCapabilities request is spent; a refused id falls back to asking the service.
+        "wcs_coverage_hint": {"dtm": "13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m",
+                              "dsm": "df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb__Lidar_Composite_Elevation_FZ_DSM_1m"},
+        "wcs_envelope": {"dtm": (80000, 4000, 656000, 665000), "dsm": (133000, 11000, 656000, 657601)},
         "licence": "OGL-3.0",
         "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
         "attribution": "Contains Environment Agency information (c) Environment Agency and/or database right",
@@ -82,11 +89,14 @@ class Refused(RuntimeError):
 
 class Polite:
     """One request at a time; >= min_interval s between requests to the same host; at most `cap` requests per
-    host per run; on 403/429 wait 5 min, doubling to 1 h, then stop for a person."""
+    host per run; on 403/429 wait 5 min, doubling to 1 h, then stop that host for the rest of the run (rule R5: a
+    person restarts it). Hosts in `quick` (OpenStreetMap's Overpass, not a LiDAR service) wait 30 s then 60 s on a
+    refusal and are then given up for the run, so one busy mirror cannot hold the whole run for hours."""
 
     def __init__(self, min_interval: float = 40.0, cap: int = 16, sleep=time.sleep, clock=time.monotonic,
-                 opener=None):
-        self.min_interval, self.cap = min_interval, cap
+                 opener=None, quick: tuple = ("overpass-api.de",)):
+        self.min_interval, self.cap, self.quick = min_interval, cap, quick
+        self.stopped: dict[str, str] = {}
         self.sleep, self.clock = sleep, clock
         self.last: dict[str, float] = {}
         self.count: dict[str, int] = {}
@@ -96,9 +106,12 @@ class Polite:
     def request(self, url: str, data: bytes | None = None, headers: dict | None = None, timeout: int = 600,
                 stream_to: Path | None = None) -> dict:
         host = urllib.parse.urlparse(url).netloc
-        backoff = 300.0
+        quick = any(host.endswith(q) for q in self.quick)
+        backoff, backoff_max = (30.0, 60.0) if quick else (300.0, 3600.0)
         transient = 0
         while True:
+            if host in self.stopped:
+                raise Refused(f"{host} stopped for this run: {self.stopped[host]}")
             if self.count.get(host, 0) >= self.cap:
                 raise Refused(f"per-run cap of {self.cap} requests to {host} reached; remaining work is listed, "
                               "not guessed")
@@ -139,8 +152,10 @@ class Polite:
                     self.sleep(60.0 * transient)
                     continue
                 if e.code in (403, 429):
-                    if backoff > 3600:
-                        raise Refused(f"{host} refused after the 1-hour pause; a person must restart") from e
+                    if backoff > backoff_max:
+                        why = f"HTTP {e.code} after a {int(backoff_max)} s pause"
+                        self.stopped[host] = why
+                        raise Refused(f"{host} refused ({why}); stopped for this run, a person must restart") from e
                     self.sleep(backoff)
                     backoff *= 2
                     continue
@@ -259,20 +274,49 @@ def wcs_box(http: Polite, base: str, coverage: str, bb: tuple[float, float, floa
     return http.request(url, stream_to=dest)["record"]
 
 
-def read_tiff_heights(path: Path, expect_shape: tuple[int, int]) -> np.ndarray:
-    """Float heights from a GeoTIFF; GDAL_NODATA, and implausible values, become NaN. Never 0 for unknown."""
+ZERO_RUN = 16
+
+
+def measured_mask(a: np.ndarray, nodata: float | None) -> np.ndarray:
+    """R5 rule 10, as Grid Explorer's r5.mjs measuredMask: non-finite, the nodata value, < -1e30 or > 1e5 is not
+    ground; without a nodata tag, a run of 16 or more exact zeros along a row is not ground either. Never 0 m."""
+    good = np.isfinite(a) & (a >= -1e30) & (a <= 1e5)
+    if nodata is not None:
+        good &= a != nodata
+    else:
+        z = a == 0
+        for r in np.flatnonzero(z.any(axis=1)):
+            row = z[r]
+            edges = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(np.int8), [0]))))
+            for s0, s1 in zip(edges[::2], edges[1::2]):
+                if s1 - s0 >= ZERO_RUN:
+                    good[r, s0:s1] = False
+    return good
+
+
+def read_tiff_heights(path: Path, expect_shape: tuple[int, int], with_receipt: bool = False):
+    """Heights from a WCS GeoTIFF: cells that are not measured ground become NaN (never 0). With with_receipt, also
+    the receipt hash of the decoded cells exactly as r5.mjs cellSha256 takes it: Float32, little-endian, rows north to
+    south, before any masking, so a browser and this pipeline agree on one tile."""
     import tifffile
     with tifffile.TiffFile(path) as t:
         page = t.pages[0]
-        a = page.asarray().astype(np.float64)
+        raw = page.asarray()
         tag = page.tags.get(42113)
-        nod = float(tag.value) if tag is not None else None
-    if a.shape != expect_shape:
-        raise ValueError(f"WCS returned {a.shape}, expected {expect_shape}; refusing to guess the georeference")
-    bad = ~np.isfinite(a) | (a < -500) | (a > 1500)
-    if nod is not None:
-        bad |= a == nod
-    return np.where(bad, np.nan, a)
+        nod = None
+        if tag is not None:
+            try:
+                nod = float(str(tag.value).strip("\x00 "))
+            except ValueError:
+                nod = None
+    if raw.shape != expect_shape:
+        raise ValueError(f"WCS returned {raw.shape}, expected {expect_shape}; refusing to guess the georeference")
+    raw32 = np.ascontiguousarray(raw, dtype="<f4")
+    a = raw32.astype(np.float64)
+    out = np.where(measured_mask(a, nod), a, np.nan)
+    if with_receipt:
+        return out, hashlib.sha256(raw32.tobytes()).hexdigest()
+    return out
 
 
 def decoded_sha256(*arrays: np.ndarray) -> str:

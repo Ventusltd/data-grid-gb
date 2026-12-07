@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
-import sys
 import tempfile
 import time
 from pathlib import Path
@@ -70,10 +69,15 @@ def _site_footprint(http, site, network: bool) -> tuple[dict, str]:
     from .sources import overpass_footprint
     e, n, desc = wgs84_to_bng(site["lon"], site["lat"], network=network)
     fp = None
+    given = site.get("footprint")
+    if given and given.get("ring_wgs84"):            # matched in advance (sites file); no request spent
+        rings = [[list(wgs84_to_bng(x, y, network)[:2]) for x, y in given["ring_wgs84"]]]
+        meta = {k: v for k, v in given.items() if k != "ring_wgs84"}
+        return meta | {"rings_bng": rings, "estimated": False}, desc
     try:
         fp = overpass_footprint(http, site["lon"], site["lat"])
     except Exception as ex:  # noqa: BLE001 - recorded, then the labelled fallback is used
-        print(f"  {site['id']}: OSM footprint unavailable ({ex}); using an estimated 300 m square", file=sys.stderr)
+        print(f"  {site['id']}: OSM footprint unavailable ({ex}); using an estimated 300 m square", flush=True)
     if fp:
         rings = [[list(wgs84_to_bng(x, y, network)[:2]) for x, y in r] for r in fp["rings_wgs84"]]
         fp = fp | {"rings_bng": rings, "estimated": False}
@@ -120,24 +124,148 @@ def _fetch_points_ea(http, rings_bng, work: Path, network: bool):
     return (paths, inputs, years), {"catalogue": cat["record"]}
 
 
-def _fetch_rasters_ea(http, rings_bng, cell: float):
+_TILE_CACHE: dict = {}
+
+
+def _r5_tile(http, prod: str, e0: int, n0: int):
+    """One 2,048 m lattice tile of one product, fetched at most once per run (rule R5), clipped to the service's
+    envelope (cells outside it stay no data). The known coverage id is used first; only if the service refuses it
+    (HTTP 400/404) is GetCapabilities asked once for the right id."""
+    import urllib.error
     import numpy as np
+    from .geo import R5_TILE_M, r5_tile_id
     from .sources import SOURCES, read_tiff_heights, wcs_box, wcs_coverage_id
+    key = (prod, e0, n0)
+    if key in _TILE_CACHE:
+        return _TILE_CACHE[key]
     card = SOURCES["ea"]
+    base = card["wcs"][prod]
+    env = card.get("wcs_envelope", {}).get(prod)
+    box = (e0, n0, e0 + R5_TILE_M, n0 + R5_TILE_M)
+    if env:
+        box = (max(box[0], env[0]), max(box[1], env[1]), min(box[2], env[2]), min(box[3], env[3]))
+    arr = np.full((R5_TILE_M, R5_TILE_M), np.nan)
+    rec, cov, raw_sha = None, card["wcs_coverage_hint"].get(prod), None
+    if box[2] > box[0] and box[3] > box[1]:
+        shape = (int(box[3] - box[1]), int(box[2] - box[0]))
+        with tempfile.TemporaryDirectory() as td:
+            f = Path(td) / f"{prod}.tif"
+            try:
+                if not cov:
+                    raise urllib.error.HTTPError(base, 404, "no known coverage id", {}, None)
+                rec = wcs_box(http, base, cov, box, f)
+            except urllib.error.HTTPError as e:
+                if e.code not in (400, 404):
+                    raise
+                cov = wcs_coverage_id(http, base, prod.upper(), None)
+                rec = wcs_box(http, base, cov, box, f)
+            part, raw_sha = read_tiff_heights(f, shape, with_receipt=True)
+        r0, c0 = int(n0 + R5_TILE_M - box[3]), int(box[0] - e0)
+        arr[r0:r0 + shape[0], c0:c0 + shape[1]] = part
+    valid = float(np.isfinite(arr).mean())
+    receipt = {"source": card["publisher"], "product": card["products"][prod], "coverage_id": cov,
+               "tile_id": r5_tile_id(e0, n0), "tile_bng": [e0, n0, e0 + R5_TILE_M, n0 + R5_TILE_M],
+               "requested_box_bng": list(box), "request": rec,
+               "decoded_sha256": raw_sha,
+               "decoded_sha256_rule": "SHA-256 of the decoded Float32 cells, little-endian, rows north to south, before "
+                                      "masking (Grid Explorer r5.mjs cellSha256)",
+               "valid_share": round(valid, 4), "survey_year": None, "licence": card["licence"],
+               "licence_url": card["licence_url"], "attribution": card["attribution"]}
+    _TILE_CACHE[key] = (arr, receipt)
+    return _TILE_CACHE[key]
+
+
+def _fetch_rasters_ea(http, rings_bng, cell: float):
+    """DSM and DTM for a site from the R5 lattice tiles it touches. Returns the site-grid crop, the receipts and
+    the whole mosaic (for tower heights inside the same tiles)."""
+    import numpy as np
+    from .geo import R5_TILE_M, r5_tiles
+    if cell != 1.0:
+        raise ValueError("the WCS products are 1 m; other cell sizes are not supported on this path")
     bb = snap_bbox(bbox(rings_bng, 25.0), cell)
-    shape = (int(round((bb[3] - bb[1]) / cell)), int(round((bb[2] - bb[0]) / cell)))
-    out, inputs = {}, []
-    with tempfile.TemporaryDirectory() as td:
-        for prod, want in (("dsm", "DSM"), ("dtm", "DTM")):
-            base = card["wcs"][prod]
-            cov = wcs_coverage_id(http, base, want, card["wcs_coverage_hint"].get(prod))
-            rec = wcs_box(http, base, cov, bb, Path(td) / f"{prod}.tif")
-            out[prod] = read_tiff_heights(Path(td) / f"{prod}.tif", shape)
-            inputs.append({"source": card["publisher"], "product": card["products"][prod], "coverage_id": cov,
-                           "request": rec, "survey_year": None, "licence": card["licence"],
-                           "licence_url": card["licence_url"], "attribution": card["attribution"]})
-    out["dsm"] = np.asarray(out["dsm"])
-    return out, inputs
+    tiles = r5_tiles(bb)
+    me0, mn0 = min(t[0] for t in tiles), min(t[1] for t in tiles)
+    me1, mn1 = max(t[0] for t in tiles) + R5_TILE_M, max(t[1] for t in tiles) + R5_TILE_M
+    mosaic = {"x0": float(me0), "y1": float(mn1), "cell": 1.0, "tiles": tiles}
+    inputs = []
+    for prod in ("dsm", "dtm"):
+        m = np.full((mn1 - mn0, me1 - me0), np.nan)
+        for (e0, n0) in tiles:
+            arr, receipt = _r5_tile(http, prod, e0, n0)
+            r0 = mn1 - (n0 + R5_TILE_M)
+            c0 = e0 - me0
+            m[r0:r0 + R5_TILE_M, c0:c0 + R5_TILE_M] = arr
+            inputs.append(receipt)
+        mosaic[prod] = m
+    r0, c0 = int(mn1 - bb[3]), int(bb[0] - me0)
+    h, w = int(bb[3] - bb[1]), int(bb[2] - bb[0])
+    out = {"dsm": mosaic["dsm"][r0:r0 + h, c0:c0 + w].copy(), "dtm": mosaic["dtm"][r0:r0 + h, c0:c0 + w].copy()}
+    return out, inputs, mosaic
+
+
+def _osm_network(http, mosaic, site_bb_bng, network: bool):
+    """One Overpass request per site: power lines and their towers inside the site's R5 tiles, and buildings and
+    mapped power equipment inside the site box (for the cross-check)."""
+    from .sources import OSM
+    from .towers import parse_overpass_network
+    import urllib.parse as up
+
+    def wgs_bbox(b):
+        w, s_ = bng_to_wgs84(b[0], b[1], network)
+        e_, n_ = bng_to_wgs84(b[2], b[3], network)
+        w2, n2 = bng_to_wgs84(b[0], b[3], network)
+        e2, s2 = bng_to_wgs84(b[2], b[1], network)
+        return f"{min(s_, s2):.6f},{min(w, w2):.6f},{max(n_, n2):.6f},{max(e_, e2):.6f}"
+    tb = (mosaic["x0"], mosaic["y1"] - mosaic["dsm"].shape[0], mosaic["x0"] + mosaic["dsm"].shape[1], mosaic["y1"])
+    t, sb = wgs_bbox(tb), wgs_bbox(site_bb_bng)
+    q = (f'[out:json][timeout:120];way["power"~"^(line|minor_line)$"]({t});out body;'
+         f'node(w)["power"~"^(tower|pole)$"]({t});out body;'
+         f'(way["building"]({sb});way["power"~"^(transformer|portal|switch|compensator)$"]({sb});'
+         f'node["power"~"^(transformer|portal|switch)$"]({sb}););out geom;')
+    res = http.request(OSM["overpass"], data=up.urlencode({"data": q}).encode(),
+                       headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=180)
+    net = parse_overpass_network(json.loads(res["body"]))
+    net["request"] = res["record"]
+    to_bng = lambda lon, lat: list(wgs84_to_bng(lon, lat, network)[:2])
+    for b in net["buildings"]:
+        b["ring_bng"] = [to_bng(x, y) for x, y in b["ring"]]
+    for q_ in net["equipment"]:
+        if "ring" in q_:
+            q_["ring_bng"] = [to_bng(x, y) for x, y in q_["ring"]]
+        else:
+            q_["point_bng"] = to_bng(*q_["point"])
+    for tw in net["towers"]:
+        tw["e"], tw["n"] = to_bng(tw["lon"], tw["lat"])
+    return net
+
+
+def _towers_json(site, net, mosaic, inputs, years, transform) -> dict:
+    from . import LABEL as _L
+    from .towers import TOWER_SCHEMA, sample_tower
+    towers = []
+    for tw in net["towers"]:
+        r = sample_tower(tw["e"], tw["n"], mosaic["dsm"], mosaic["dtm"], mosaic["x0"], mosaic["y1"], 1.0,
+                         kind=tw["kind"], last_return=False)
+        towers.append({k: tw[k] for k in ("osm_id", "kind", "lon", "lat", "line_voltages_kv", "design", "ref",
+                                          "mapped_height")} | {"e": round(tw["e"], 2), "n": round(tw["n"], 2)} | r)
+    counts = {}
+    for t in towers:
+        counts[t["status"]] = counts.get(t["status"], 0) + 1
+    return {"schema": TOWER_SCHEMA, "label": _L, "site_id": site["id"],
+            "positions": "OSM mapped points, not moved; peak_offset_m is evidence for placement checks",
+            "height_rule": "top = highest surface within 5 m; base = median ground 10-15 m out; h = top - base; "
+                           "tower 15-80 m, pole 6-30 m, else procedural kept",
+            "surface": "EA LIDAR Composite First Return DSM 1 m: first returns catch lattice steel better than last "
+                       "returns, but at 1 m a thin tower top can still read low",
+            "survey_years_under_tiles": years or None,
+            "as_built": "line build years are not known here: a tower may have been changed or replaced since the "
+                        "survey",
+            "tiles": sorted({i["tile_id"] for i in inputs if i.get("tile_id")}),
+            "inputs": [{k: i.get(k) for k in ("tile_id", "product", "decoded_sha256", "licence", "attribution")}
+                       for i in inputs],
+            "osm": {"request": net.get("request"), "licence": "ODbL-1.0",
+                    "attribution": "(c) OpenStreetMap contributors"},
+            "transform_wgs84_to_bng": transform, "counts": counts, "towers": towers}
 
 
 def cmd_fetch_build(a) -> int:
@@ -146,6 +274,8 @@ def cmd_fetch_build(a) -> int:
     ids = set(a.ids.split(",")) if a.ids else None
     manual = json.loads(a.manual_urls) if a.manual_urls else {}
     http = Polite(min_interval=a.interval, cap=a.cap)
+    from . import sources as _src
+    _TILE_CACHE.clear(); _STATE.clear(); _src._COVERAGE_CACHE.clear(); _src._SURVEY_COLLECTIONS.clear()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"label": LABEL, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "sites": {}}
@@ -154,16 +284,16 @@ def cmd_fetch_build(a) -> int:
         if ids and site["id"] not in ids:
             continue
         sid = site["id"]
-        print(f"== {sid}")
+        print(f"== {sid}", flush=True)
         status = {"id": sid, "nation": site.get("nation")}
         try:
             with tempfile.TemporaryDirectory(dir=a.work) as td:
                 work = Path(td)
-                fp, desc = _site_footprint(http, site, network=True)
+                fp, desc = _site_footprint(http, site, network=a.proj_network)
                 e, n = (sum(v) / 2 for v in zip(bbox(fp["rings_bng"])[:2], bbox(fp["rings_bng"])[2:]))
                 status["os_tile_5km"] = os_tile_5km(e, n)
                 card = SOURCES[site["lidar_source"]]
-                points = rasters = None
+                points = rasters = mosaic = net = None
                 inputs, years, evidence = [], [], {}
                 if sid in manual:
                     paths = []
@@ -182,7 +312,7 @@ def cmd_fetch_build(a) -> int:
                                        "attribution": card["attribution"]})
                     points = read_points(paths, snap_bbox(bbox(fp["rings_bng"], 25.0), 1.0))
                 elif site["lidar_source"] == "ea":
-                    got, evidence = _fetch_points_ea(http, fp["rings_bng"], work, network=True)
+                    got, evidence = _fetch_points_ea(http, fp["rings_bng"], work, network=a.proj_network)
                     if got:
                         paths, inputs, years = got
                         points = read_points(paths, snap_bbox(bbox(fp["rings_bng"], 25.0), 1.0))
@@ -190,7 +320,7 @@ def cmd_fetch_build(a) -> int:
                             points = None
                             evidence["why_points_empty"] = "downloaded tiles held no points inside the site box"
                     if points is None:
-                        rasters, inputs = _fetch_rasters_ea(http, fp["rings_bng"], 1.0)
+                        rasters, inputs, mosaic = _fetch_rasters_ea(http, fp["rings_bng"], 1.0)
                         from .sources import ea_survey_years
                         bbw = bbox(fp["rings_bng"], 25.0)
                         w, s_ = bng_to_wgs84(bbw[0], bbw[1]); e_, n_ = bng_to_wgs84(bbw[2], bbw[3])
@@ -203,23 +333,53 @@ def cmd_fetch_build(a) -> int:
                     status.update(status="no_source_automated", why=card.get("why_not"),
                                   shown_as="no measured surface here (not 0 m)")
                     report["sites"][sid] = status
-                    print(f"  {sid}: {card.get('why_not')}")
+                    print(f"  {sid}: {card.get('why_not')}", flush=True)
                     continue
                 dates = [y for y in years if y] + ([f["header_creation_date"] for f in points["files"]] if points else [])
+                osm_feats = None
+                if mosaic is not None:
+                    try:
+                        net = _osm_network(http, mosaic, snap_bbox(bbox(fp["rings_bng"], 25.0), 1.0),
+                                           network=a.proj_network)
+                        osm_feats = {"buildings": [{"osm_id": b["osm_id"], "ring": b["ring_bng"]} for b in net["buildings"]],
+                                     "equipment": [({"osm_id": q["osm_id"], "ring": q["ring_bng"]} if "ring_bng" in q
+                                                    else {"osm_id": q["osm_id"], "point": q["point_bng"]})
+                                                   for q in net["equipment"]]}
+                    except Exception as ex:  # noqa: BLE001 - towers and the cross-check are skipped, and say so
+                        evidence["osm_network"] = f"{type(ex).__name__}: {ex}"
                 m = build_site(site, fp, out / sid, points=points, rasters=rasters, inputs=inputs,
                                survey={"dates": dates, "site_commissioned_year": site.get("site_commissioned_year")},
-                               transform=desc)
+                               transform=desc, osm_features=osm_feats)
                 m_path = out / sid / "manifest.json"
                 mj = json.loads(m_path.read_text())
                 mj["fetch_evidence"] = evidence
+                if net is not None and mosaic is not None:
+                    tj = _towers_json(site, net, mosaic, inputs, [int(y) for y in years if str(y).isdigit()], desc)
+                    data = (json.dumps(tj, indent=1, sort_keys=True) + "\n").encode()
+                    (out / sid / "towers.json").write_bytes(data)
+                    import hashlib as _h
+                    mj["files"]["towers.json"] = {"bytes": len(data), "sha256": _h.sha256(data).hexdigest()}
+                    status["towers"] = tj["counts"]
+                else:
+                    mj["towers"] = "not sampled: " + ("point-cloud path" if points is not None else
+                                                      evidence.get("osm_network", "no OSM network data"))
                 m_path.write_text(json.dumps(mj, indent=1, sort_keys=True) + "\n")
-                status.update(status="built", input_mode=m["input_mode"], files=m["files"],
+                status.update(status="built", input_mode=m["input_mode"], files=mj["files"],
                               structure_cells=m["stats"]["structure_cells_in_footprint"],
-                              point_density_per_m2=m["stats"].get("point_density_per_m2"))
+                              point_density_per_m2=m["stats"].get("point_density_per_m2"),
+                              survey_years=m["survey"]["years"], as_built=m["survey"]["as_built_check"],
+                              footprint=m["footprint"]["label"],
+                              structure_height_m=[m["stats"].get("structure_height_m_p50"),
+                                                  m["stats"].get("structure_height_m_p95"),
+                                                  m["stats"].get("structure_height_m_max")],
+                              cross_check=({k: v for k, v in m["cross_check_osm"].items()
+                                            if k not in ("buildings", "method", "imagery_check")}
+                                           if m.get("cross_check_osm") else None))
+                print("  " + json.dumps(status, sort_keys=True, default=str), flush=True)
         except Exception as ex:  # noqa: BLE001 - one site's failure is recorded, never drawn as flat ground
             status.update(status="failed", error=f"{type(ex).__name__}: {ex}", shown_as="no measured surface here (not 0 m)")
             rc = 1
-            print(f"  {sid}: FAILED {ex}", file=sys.stderr)
+            print(f"  {sid}: FAILED {ex}", flush=True)
         report["sites"][sid] = status
     report["requests"] = http.log
     report["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
@@ -275,7 +435,10 @@ def main(argv=None) -> int:
     p.add_argument("--sites", required=True); p.add_argument("--out", required=True); p.add_argument("--ids")
     p.add_argument("--manual-urls"); p.add_argument("--work")
     p.add_argument("--interval", type=float, default=40.0); p.add_argument("--cap", type=int, default=16)
-    p.add_argument("--strict", action="store_true"); p.set_defaults(fn=cmd_fetch_build)
+    p.add_argument("--strict", action="store_true")
+    p.add_argument("--no-proj-network", dest="proj_network", action="store_false",
+                   help="do not let PROJ fetch the OSTN15 grid (offline tests); the manifest records the operation used")
+    p.set_defaults(fn=cmd_fetch_build)
     p = sp.add_parser("verify"); p.add_argument("dir"); p.set_defaults(fn=cmd_verify)
     p = sp.add_parser("index"); p.add_argument("dir"); p.set_defaults(fn=cmd_index)
     a = ap.parse_args(argv)

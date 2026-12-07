@@ -365,6 +365,12 @@ class TestSources(unittest.TestCase):
         self.assertTrue({"Wales", "Scotland"} & {s["nation"] for s in doc["sites"]})
         for s in doc["sites"]:
             self.assertIn(s["lidar_source"], sources.SOURCES)
+            fp = s["footprint"]
+            self.assertEqual(fp["licence"], "ODbL-1.0")
+            self.assertTrue(fp["ring_wgs84"][0] == fp["ring_wgs84"][-1] and len(fp["ring_wgs84"]) >= 4)
+            r = np.array(fp["ring_wgs84"])
+            self.assertTrue(geo.points_in_polygon(np.array([s["lon"]]), np.array([s["lat"]]), [r.tolist()])[0],
+                            f"{s['id']}: the footprint does not contain the site point")
             self.assertNotEqual(s.get("site_commissioned_year"), 0, "unknown is null, never 0")
 
 

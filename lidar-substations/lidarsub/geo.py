@@ -86,3 +86,18 @@ def os_tile_5km(e: float, n: float) -> str:
     sq = letters[l1] + letters[l2] + f"{int(e % 100000 // 10000)}{int(n % 100000 // 10000)}"
     q = ("S" if n % 10000 < 5000 else "N") + ("W" if e % 10000 < 5000 else "E")
     return sq + q
+
+
+R5_TILE_M = 2048
+
+
+def r5_tiles(b: tuple[float, float, float, float], size: int = R5_TILE_M) -> list[tuple[int, int]]:
+    """South-west corners of the fixed 2,048 m BNG lattice tiles a box touches (rule R5: a site takes the tiles
+    it touches; the same ground is never asked for in smaller pieces)."""
+    e0, n0 = int(math.floor(b[0] / size)) * size, int(math.floor(b[1] / size)) * size
+    e1, n1 = int(math.ceil(b[2] / size)) * size, int(math.ceil(b[3] / size)) * size
+    return [(e, n) for n in range(n0, max(n1, n0 + size), size) for e in range(e0, max(e1, e0 + size), size)]
+
+
+def r5_tile_id(e0: int, n0: int) -> str:
+    return f"bng2048-{e0}-{n0}"

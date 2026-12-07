@@ -26,7 +26,59 @@
     "original_feature_sha256": "ccea22bbf26de4885ab4cc125fb5daf56818ab965a72b09a48fd0a4581714b4b"
    },
    "site_commissioned_year": null,
-   "why": "order: named pilot"
+   "why": "order: named pilot",
+   "footprint": {
+    "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)",
+    "match": "contains the site point",
+    "licence": "ODbL-1.0",
+    "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+    "ring_wgs84": [
+     [
+      -1.0909716,
+      53.5759898
+     ],
+     [
+      -1.0908289,
+      53.5754353
+     ],
+     [
+      -1.0906296,
+      53.5754533
+     ],
+     [
+      -1.0904391,
+      53.5747132
+     ],
+     [
+      -1.0878811,
+      53.5749454
+     ],
+     [
+      -1.0882489,
+      53.5763744
+     ],
+     [
+      -1.0895698,
+      53.5762545
+     ],
+     [
+      -1.0895496,
+      53.5761759
+     ],
+     [
+      -1.0904207,
+      53.5760969
+     ],
+     [
+      -1.0904064,
+      53.5760411
+     ],
+     [
+      -1.0909716,
+      53.5759898
+     ]
+    ]
+   }
   },
   {
    "id": "cleve-hill",
@@ -45,7 +97,47 @@
     "original_feature_sha256": "11e70735c529e6dd8595ff0d56da160797d2d30662c97dda0b2c9ce3719cc67b"
    },
    "site_commissioned_year": null,
-   "why": "order: named pilot; a recent build, so the survey may predate it"
+   "why": "order: named pilot; a recent build, so the survey may predate it",
+   "footprint": {
+    "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)",
+    "match": "contains the site point",
+    "licence": "ODbL-1.0",
+    "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+    "ring_wgs84": [
+     [
+      0.9399369,
+      51.3384525
+     ],
+     [
+      0.9401881,
+      51.337877
+     ],
+     [
+      0.9407036,
+      51.3378278
+     ],
+     [
+      0.9409946,
+      51.3378011
+     ],
+     [
+      0.9410364,
+      51.3380191
+     ],
+     [
+      0.9410423,
+      51.338037
+     ],
+     [
+      0.9407821,
+      51.338595
+     ],
+     [
+      0.9399369,
+      51.3384525
+     ]
+    ]
+   }
   },
   {
    "id": "bicker-fen",
@@ -65,7 +157,75 @@
     "original_feature_sha256": "3058704edb5f0865757b41aa860606d51218415d52589ee2ac614d99afcd4a80"
    },
    "site_commissioned_year": null,
-   "why": "order: named pilot"
+   "why": "order: named pilot",
+   "footprint": {
+    "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)",
+    "match": "contains the site point",
+    "licence": "ODbL-1.0",
+    "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+    "ring_wgs84": [
+     [
+      -0.2234119,
+      52.9303882
+     ],
+     [
+      -0.2219209,
+      52.9294633
+     ],
+     [
+      -0.2188752,
+      52.931257
+     ],
+     [
+      -0.2184579,
+      52.9314908
+     ],
+     [
+      -0.2184606,
+      52.9319855
+     ],
+     [
+      -0.2195538,
+      52.9326495
+     ],
+     [
+      -0.2192775,
+      52.9328097
+     ],
+     [
+      -0.2201331,
+      52.9333456
+     ],
+     [
+      -0.222078,
+      52.9321979
+     ],
+     [
+      -0.2212323,
+      52.931676
+     ],
+     [
+      -0.222291,
+      52.9310575
+     ],
+     [
+      -0.222677,
+      52.9312935
+     ],
+     [
+      -0.2232993,
+      52.9309217
+     ],
+     [
+      -0.222913,
+      52.9306792
+     ],
+     [
+      -0.2234119,
+      52.9303882
+     ]
+    ]
+   }
   },
   {
    "id": "pembroke",
@@ -84,7 +244,35 @@
     "original_feature_sha256": "c73bf0bc86551f14758c3846b22d5de03a792ad233e3713fbfb09800213206b3"
    },
    "site_commissioned_year": null,
-   "why": "chosen: Wales, 400 kV; NRW source not automated yet"
+   "why": "chosen: Wales, 400 kV; NRW source not automated yet",
+   "footprint": {
+    "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)",
+    "match": "contains the site point",
+    "licence": "ODbL-1.0",
+    "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+    "ring_wgs84": [
+     [
+      -4.9920933,
+      51.6829826
+     ],
+     [
+      -4.9920672,
+      51.681316
+     ],
+     [
+      -4.9888885,
+      51.6813314
+     ],
+     [
+      -4.9889115,
+      51.6830077
+     ],
+     [
+      -4.9920933,
+      51.6829826
+     ]
+    ]
+   }
   },
   {
    "id": "denny-north",
@@ -105,7 +293,111 @@
     "original_feature_sha256": "d1d7695dcd2c7b9a878d5ac2efa0208272b41a8b0e31161be3deb94ed71566df"
    },
    "site_commissioned_year": null,
-   "why": "chosen: Scotland, 400/275 kV; SRSP phase coverage to be confirmed"
+   "why": "chosen: Scotland, 400/275 kV; SRSP phase coverage to be confirmed",
+   "footprint": {
+    "source": "OpenStreetMap power=substation outer ring, matched to this GridAtlas feature index by Grid Explorer (globalgrid2050@dafbee5a energy-transition-simulator/202612062324/mod/substations-footprints.odbl.json, sha256 455d08e81b855dc983cea57dd55d4cba44a4383755d498d16c556d8b04daf7ff; simplified 0.4 m)",
+    "match": "contains the site point",
+    "licence": "ODbL-1.0",
+    "attribution": "Footprints (c) OpenStreetMap contributors, ODbL 1.0",
+    "ring_wgs84": [
+     [
+      -3.8918986,
+      56.0389043
+     ],
+     [
+      -3.891851,
+      56.0388328
+     ],
+     [
+      -3.8910796,
+      56.0386186
+     ],
+     [
+      -3.8911264,
+      56.0385632
+     ],
+     [
+      -3.8898487,
+      56.0382086
+     ],
+     [
+      -3.8884409,
+      56.0378119
+     ],
+     [
+      -3.8883753,
+      56.0378348
+     ],
+     [
+      -3.8868065,
+      56.0396323
+     ],
+     [
+      -3.8880196,
+      56.0399664
+     ],
+     [
+      -3.8882019,
+      56.0400668
+     ],
+     [
+      -3.8895176,
+      56.0404234
+     ],
+     [
+      -3.8893809,
+      56.0405832
+     ],
+     [
+      -3.8896445,
+      56.040995
+     ],
+     [
+      -3.8901846,
+      56.0411443
+     ],
+     [
+      -3.8902934,
+      56.041134
+     ],
+     [
+      -3.8904932,
+      56.0411879
+     ],
+     [
+      -3.8907836,
+      56.0408542
+     ],
+     [
+      -3.8905791,
+      56.0408006
+     ],
+     [
+      -3.8905609,
+      56.0407841
+     ],
+     [
+      -3.8904704,
+      56.0407579
+     ],
+     [
+      -3.8904657,
+      56.040738
+     ],
+     [
+      -3.8903417,
+      56.0406995
+     ],
+     [
+      -3.890399,
+      56.0406334
+     ],
+     [
+      -3.8918986,
+      56.0389043
+     ]
+    ]
+   }
   }
  ]
 }
