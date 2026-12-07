@@ -22,7 +22,6 @@ def load_sites(path, ids=None):
 
 def cmd_build(a):
     from .net import Client
-    os.environ.setdefault('PROJ_NETWORK', 'ON')
     zooms = () if a.zooms == 'none' else tuple(int(z) for z in a.zooms.split(','))
     opts = pipeline.Options(lookback_days=a.lookback_days, max_box_cloud=a.max_box_cloud, extra_scenes=a.extra_scenes, zooms=zooms)
     report = {'sites': {}}

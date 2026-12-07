@@ -16,9 +16,10 @@ SKIP_TECH = {'wind_offshore': 'offshore: a 5 x 5 km box of sea shows no construc
 
 
 def load_order(priority_csv, solar_manifest, limit=2000):
-    pri = [(r['project_id'].replace('REPD-', ''), 'research-priority rank %s' % r['rank'])
-           for r in csv.DictReader(open(priority_csv, encoding='utf-8'))]
-    sol = [(str(i), 'solar-1000 #%d (ascending REPD id)' % (n + 1)) for n, i in enumerate(json.load(open(solar_manifest, encoding='utf-8'))['ids'])]
+    with open(priority_csv, encoding='utf-8') as f:
+        pri = [(r['project_id'].replace('REPD-', ''), 'research-priority rank %s' % r['rank']) for r in csv.DictReader(f)]
+    with open(solar_manifest, encoding='utf-8') as f:
+        sol = [(str(i), 'solar-1000 #%d (ascending REPD id)' % (n + 1)) for n, i in enumerate(json.load(f)['ids'])]
     seen, out = set(), []
     for rid, why in pri + sol:
         if rid not in seen:
@@ -31,8 +32,9 @@ def load_projects(partitions_dir):
     proj = {}
     for f in sorted(os.listdir(partitions_dir)):
         if f.endswith('.json'):
-            for p in json.load(open(os.path.join(partitions_dir, f), encoding='utf-8'))['projects']:
-                proj[str(p['repd_ref'])] = p
+            with open(os.path.join(partitions_dir, f), encoding='utf-8') as fh:
+                for p in json.load(fh)['projects']:
+                    proj[str(p['repd_ref'])] = p
     return proj
 
 

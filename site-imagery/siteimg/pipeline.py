@@ -11,10 +11,11 @@ from rasterio.enums import Resampling
 from . import LABEL, SCHEMA, VERSION, flood, geo, manifest, raster, s1, s2, stac, wayback
 
 GRIDATLAS = 'https://gridatlas.globalgrid2050.com/atlas/'
+HOPELESS_SCENE_CLOUD = 85      # scene cloud % at or above which a scene is not read at all
 
 
 class Options:
-    def __init__(self, size_m=5000, lookback_days=120, max_box_cloud=0.10, max_box_nodata=0.02, max_checks=12,
+    def __init__(self, size_m=5000, lookback_days=120, max_box_cloud=0.10, max_box_nodata=0.02, max_checks=20,
                  baseline_days=365, extra_scenes=2, s1_days=30, flood_km=5, zooms=(11, 12, 13, 14)):
         self.size_m, self.lookback_days, self.max_box_cloud = size_m, lookback_days, max_box_cloud
         self.max_box_nodata, self.max_checks, self.baseline_days = max_box_nodata, max_checks, baseline_days
@@ -168,7 +169,9 @@ class Site:
             except Exception as e:
                 self._err('s2 search %s %s' % (endpoint.split('/')[2], coll), e)
         items = [it for it in stac.dedupe(items) if stac.footprint_cover(it, self.box['polygon_wgs84']) >= 0.98]
-        return items
+        # Scenes almost wholly cloud cannot have a clear 5 km box, so they are not worth a read. This only skips the
+        # hopeless; the choice itself is still made by cloud inside the box.
+        return [it for it in items if (it['properties'].get('eo:cloud_cover') if it['properties'].get('eo:cloud_cover') is not None else 0) < HOPELESS_SCENE_CLOUD]
 
     def measure(self, item):
         scl, valid = s2.scl_on_grid(item, self.box, self.href)
@@ -183,8 +186,8 @@ class Site:
             more = [c for c in self.s2_candidates(_iso(now - dt.timedelta(days=365)), end) if c['id'] not in {x['id'] for x in cands[:o.max_checks]}]
             newest, checks2 = s2.select(more, self.measure, o.max_box_cloud, o.max_box_nodata, o.max_checks)
             checks += checks2
-        info = {'rule': 'newest scene whose box (not scene) cloud is at most %.0f %% and no data at most %.0f %% (SCL classes %s cloud, %s no data)'
-                        % (o.max_box_cloud * 100, o.max_box_nodata * 100, list(s2.SCL_CLOUD), list(s2.SCL_NODATA)),
+        info = {'rule': 'newest scene whose box (not scene) cloud is at most %.0f %% and no data at most %.0f %% (SCL classes %s cloud, %s no data); scenes at %d %% scene cloud or more are not read'
+                        % (o.max_box_cloud * 100, o.max_box_nodata * 100, list(s2.SCL_CLOUD), list(s2.SCL_NODATA), HOPELESS_SCENE_CLOUD),
                 'checked_newest': checks}
         self.man['sentinel2'] = info
         if newest is None:
