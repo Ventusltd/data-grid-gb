@@ -73,22 +73,34 @@ def walk(get_tilemap, release_numbers, z, x, y):
 
 
 def distinct_captures(rows):
-    """One entry per distinct picture: rows (newest release first) grouped by (capture date, provider).
+    """One entry per distinct picture: rows (newest release first) grouped by the capture dates found in the box.
 
-    Esri re-renders tiles between releases, so tilemap reports a "local change" even when the capture is the same.
-    The newest release of each capture stands for it; the others are listed with it. Unknown capture dates are kept
-    one by one, never merged.
+    Esri re-renders tiles and renames providers (DigitalGlobe to Maxar to Vantor) between releases, so tilemap reports
+    a "local change" for the same picture. Releases whose capture dates at the box's sample points are the same are
+    one picture; the newest release stands for it and the others are listed with it. Unknown dates are never merged.
     """
     out, index = [], {}
     for r in rows:
-        key = (r.get('capture_date'), r.get('provider')) if r.get('capture_date') else ('unknown', r['release'])
+        dates = tuple(r.get('capture_dates') or ([r['capture_date']] if r.get('capture_date') else []))
+        key = dates if dates else ('unknown', r['release'])
         if key in index:
-            index[key]['same_capture_releases'].append({'release': r['release'], 'publish_date': r.get('publish_date')})
+            index[key]['same_capture_releases'].append({'release': r['release'], 'publish_date': r.get('publish_date'),
+                                                        'provider': r.get('provider')})
         else:
             first = dict(r, same_capture_releases=[])
             index[key] = first
             out.append(first)
     return out
+
+
+def capture_phrase(dates):
+    """'captured 13 Jun 2025', or 'captured 13 May 2021 to 13 Jun 2025 (a mosaic)' when the box holds several."""
+    from .manifest import human_date
+    if not dates:
+        return 'capture date not stated'
+    if len(dates) == 1:
+        return 'captured %s' % human_date(dates[0])
+    return 'captured %s to %s (a mosaic)' % (human_date(dates[0]), human_date(dates[-1]))
 
 
 def pick_attrs(a):

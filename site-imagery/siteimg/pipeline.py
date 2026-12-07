@@ -124,24 +124,30 @@ class Site:
             for r in wayback.walk(tm, nums, wayback.WALK_ZOOM, x, y):
                 hits.setdefault(r, []).append((lon, lat))
         layers_cache, out = {}, []
+        pts = geo.sample_points(self.box)
         for r in sorted(hits, key=lambda k: (by[k]['publish_date'] or '', k), reverse=True):
-            lon, lat = hits[r][0]
-            try:
-                md = wayback.metadata(self.client, by[r]['metadata_url'], lon, lat, layers_cache=layers_cache) if by[r]['metadata_url'] else {}
-            except Exception as e:
-                md = {}
-                self._err('wayback metadata %d' % r, e)
-            out.append(dict(by[r], points_with_this_version=len(hits[r]), **{k: md.get(k) for k in ('capture_date', 'provider', 'resolution_m', 'accuracy_m', 'layer')}))
+            mds = []
+            for lon, lat in pts:          # a release is a mosaic: read its capture records at all five points
+                try:
+                    mds.append(wayback.metadata(self.client, by[r]['metadata_url'], lon, lat, layers_cache=layers_cache) if by[r]['metadata_url'] else {})
+                except Exception as e:
+                    self._err('wayback metadata %d' % r, e)
+            dates = sorted({m['capture_date'] for m in mds if m.get('capture_date')})
+            first = next((m for m in mds if m.get('capture_date')), mds[0] if mds else {})
+            out.append(dict(by[r], points_with_this_version=len(hits[r]), capture_date=dates[-1] if dates else None,
+                            capture_dates=dates, points_with_metadata=sum(1 for m in mds if m.get('capture_date')),
+                            providers=sorted({m['provider'] for m in mds if m.get('provider')}),
+                            **{k: first.get(k) for k in ('provider', 'resolution_m', 'accuracy_m', 'layer')}))
         for row in wayback.distinct_captures(out):
             r, cap = row['release'], row.get('capture_date')
             same = row['same_capture_releases']
             self.views.append(manifest.view(
                 'site:%s:wayback:%d' % (self.site['id'], r), 'wayback',
-                'Esri Wayback picture captured %s%s, published %s' % (
-                    manifest.human_date(cap),
+                'Esri Wayback picture %s%s, published %s' % (
+                    wayback.capture_phrase(row.get('capture_dates')),
                     (' (%s%s)' % (row['provider'], ', %.1f m' % row['resolution_m'] if row.get('resolution_m') else '')) if row.get('provider') else '',
                     manifest.human_date(row['publish_date'])),
-                how=row['tile_url'], date=cap, date_kind='capture; publish %s' % row['publish_date'],
+                how=row['tile_url'], date=cap, date_kind='capture (newest of %d in the box); publish %s' % (len(row.get('capture_dates') or []), row['publish_date']),
                 source=wayback.CONFIG_URL, licence='Esri terms of use (displayed from Esri, never copied)',
                 credit=wayback.ATTRIBUTION,
                 notes=['tiles are shown from Esri at view time; none are stored here'] +
@@ -149,7 +155,7 @@ class Site:
                 extra={'release': r, 'publish_date': row['publish_date'], 'same_capture_releases': same}))
         self.man['wayback'] = {'releases_in_config': len(rels), 'walk_zoom': wayback.WALK_ZOOM, 'versions_with_local_changes': out,
                                'distinct_captures': len(wayback.distinct_captures(out)),
-                               'rule': 'tilemap local changes, newest release first; one view per distinct capture date and provider'}
+                               'rule': 'tilemap local changes at five points, newest release first; capture dates read at all five points; one view per distinct set of capture dates'}
         bm = self.man['basemap']
         caps = sorted(r['capture_date'] for r in out if r.get('capture_date'))
         if not bm.get('newest_capture') and caps:
