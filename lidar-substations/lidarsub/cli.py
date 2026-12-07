@@ -44,7 +44,8 @@ def cmd_fixture(a) -> int:
         m = build_site({"id": f"fixture-{variant}", "name": "Synthetic fixture (not a real site)", "nation": "none"},
                        {"rings_bng": rings, "source": "synthetic fixture", "estimated": False},
                        Path(a.out) / f"fixture-{variant}", points=pts, inputs=_fixture_inputs([p]),
-                       survey=survey, transform="none (fixture is in EPSG:27700)")
+                       survey=survey, transform="none (fixture is in EPSG:27700)",
+                       fence_built=False)   # the fixture tests the classifier itself; the fence rule has its own test
         print(f"fixture-{variant}: {m['stats']['cells_structure']} structure, {m['stats']['cells_vegetation']} vegetation "
               f"cells; files {sum(f['bytes'] for f in m['files'].values()):,} B")
     return 0
@@ -267,9 +268,7 @@ def _fetch_rasters_ea(http, rings_bng, cell: float, source: str = "ea-wcs", work
 def _osm_network(http, mosaic, site_bb_bng, network: bool):
     """One Overpass request per site: power lines and their towers inside the site's R5 tiles, and buildings and
     mapped power equipment inside the site box (for the cross-check)."""
-    from .sources import OSM
     from .towers import parse_overpass_network
-    import urllib.parse as up
 
     def wgs_bbox(b):
         w, s_ = bng_to_wgs84(b[0], b[1], network)
@@ -283,8 +282,8 @@ def _osm_network(http, mosaic, site_bb_bng, network: bool):
          f'node(w)["power"~"^(tower|pole)$"]({t});out body;'
          f'(way["building"]({sb});way["power"~"^(transformer|portal|switch|compensator)$"]({sb});'
          f'node["power"~"^(transformer|portal|switch)$"]({sb}););out geom;')
-    res = http.request(OSM["overpass"], data=up.urlencode({"data": q}).encode(),
-                       headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=180)
+    from .sources import overpass_post
+    res = overpass_post(http, q, timeout=180)
     net = parse_overpass_network(json.loads(res["body"]))
     net["request"] = res["record"]
     to_bng = lambda lon, lat: list(wgs84_to_bng(lon, lat, network)[:2])

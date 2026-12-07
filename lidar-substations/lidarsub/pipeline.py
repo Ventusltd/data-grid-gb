@@ -59,7 +59,8 @@ def _georef(grid: Grid) -> dict:
 
 def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = None,
                rasters: dict | None = None, inputs: list[dict], survey: dict, cell: float = 1.0,
-               margin_m: float = 25.0, transform: str | None = None, osm_features: dict | None = None) -> dict:
+               margin_m: float = 25.0, transform: str | None = None, osm_features: dict | None = None,
+               fence_built: bool = True) -> dict:
     """footprint: {'rings_bng': [...], 'source': ..., 'estimated': bool, ...}. Exactly one of points / rasters.
     survey: {'dates': [...], 'site_commissioned_year': int|None}. Returns the manifest (also written)."""
     out.mkdir(parents=True, exist_ok=True)
@@ -86,6 +87,15 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
     rr, cc = np.mgrid[0:grid.height, 0:grid.width]
     cx, cy = grid.x0 + (cc + 0.5) * cell, grid.y1 - (rr + 0.5) * cell
     inside = points_in_polygon(cx.ravel(), cy.ravel(), rings).reshape(cx.shape)
+    fence_reassigned = 0
+    if fence_built and not footprint.get("estimated"):
+        # Inside a mapped substation fence, above-ground cells are drawn as built forms: lattice gantries are rough and,
+        # without return counts (rasters), would otherwise be called trees. Estimated; outside the fence unchanged.
+        veg_in = (res.classes == 3) & inside
+        fence_reassigned = int(veg_in.sum())
+        res.classes[veg_in] = 2
+        res.stats["cells_structure"] = int((res.classes == 2).sum())
+        res.stats["cells_vegetation"] = int((res.classes == 3).sum())
 
     gfin = res.dtm[np.isfinite(res.dtm) & inside]
     z0 = round(float(np.median(gfin)), 2) if gfin.size else None
@@ -135,7 +145,9 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
             "derived": "ground under structures (interpolated, counted in stats.dtm_cells_interpolated); surface gaps "
                        "of up to 2 cells filled from neighbours (stats.dsm_cells_filled_from_neighbours); the mesh, "
                        "which merges 1 m columns into boxes",
-            "estimated": "the ground / structure / vegetation classes; the footprint if footprint.estimated is true",
+            "estimated": "the ground / built form / tree classes (inside a mapped fence every above-ground cell is drawn "
+                         "as a built form; stats.vegetation_cells_in_fence_drawn_as_built counts them); the footprint "
+                         "if footprint.estimated is true",
             "unavailable": "equipment thinner than the point spacing (busbars, conductors, insulators, bushings); "
                            "anything built after the survey; cells marked no data. Nothing is invented to fill them: "
                            "no procedural transformers, gantries or pylons are added",
@@ -160,6 +172,7 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
                                    "vegetation: merged by 1 m steps"},
         "stats": res.stats | {
             "footprint_cells": int(inside.sum()),
+            "vegetation_cells_in_fence_drawn_as_built": fence_reassigned,
             "structure_cells_in_footprint": int(struct_in.sum()),
             "structure_height_m_p50": round(float(np.nanpercentile(tall, 50)), 2) if tall.size else None,
             "structure_height_m_p95": round(float(np.nanpercentile(tall, 95)), 2) if tall.size else None,

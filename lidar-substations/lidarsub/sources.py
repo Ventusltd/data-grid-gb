@@ -96,7 +96,13 @@ SOURCES = {
 }
 OSM = {"publisher": "OpenStreetMap contributors", "licence": "ODbL-1.0",
        "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
-       "attribution": "(c) OpenStreetMap contributors", "overpass": "https://overpass-api.de/api/interpreter"}
+       "attribution": "(c) OpenStreetMap contributors", "overpass": "https://overpass-api.de/api/interpreter",
+       # public Overpass instances listed on the OSM wiki, tried in order when one cannot be reached or refuses (run
+       # 47738562099: overpass-api.de answered "Network is unreachable" to all three requests)
+       "overpass_mirrors": ["https://overpass-api.de/api/interpreter",
+                            "https://overpass.private.coffee/api/interpreter",
+                            "https://overpass.kumi.systems/api/interpreter"]}
+QUICK_HOSTS = ("overpass-api.de", "overpass.private.coffee", "overpass.kumi.systems")
 
 
 class Refused(RuntimeError):
@@ -110,7 +116,7 @@ class Polite:
     refusal and are then given up for the run, so one busy mirror cannot hold the whole run for hours."""
 
     def __init__(self, min_interval: float = 40.0, cap: int = 16, sleep=time.sleep, clock=time.monotonic,
-                 opener=None, quick: tuple = ("overpass-api.de",)):
+                 opener=None, quick: tuple = QUICK_HOSTS):
         self.min_interval, self.cap, self.quick = min_interval, cap, quick
         self.stopped: dict[str, str] = {}
         self.sleep, self.clock = sleep, clock
@@ -176,15 +182,34 @@ class Polite:
                     backoff *= 2
                     continue
                 raise
+            except (urllib.error.URLError, TimeoutError, ConnectionError, OSError) as e:
+                rec.update(status=None, error=f"{type(e).__name__}: {e}")
+                self.log.append(rec)                 # counted against the host like any other request
+                raise
 
 
 # ------------------------------------------------------------------ OSM footprints
+def overpass_post(http: Polite, query: str, timeout: int = 180) -> dict:
+    """POST one Overpass query to the public instances in turn until one answers. Each attempt is a request to that
+    instance's host (counted, paced and backed off by Polite). Returns {'record', 'body', 'tried'}."""
+    tried, last = [], None
+    for url in OSM["overpass_mirrors"]:
+        try:
+            res = http.request(url, data=urllib.parse.urlencode({"data": query}).encode(),
+                               headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=timeout)
+            res["tried"] = tried + [url]
+            return res
+        except Exception as e:  # noqa: BLE001 - the next instance is tried; the reasons are kept
+            tried.append(url)
+            last = e
+    raise RuntimeError(f"no Overpass instance answered ({', '.join(tried)}): {type(last).__name__}: {last}")
+
+
 def overpass_footprint(http: Polite, lon: float, lat: float, radius_m: int = 600) -> dict | None:
     """The mapped power=substation polygon containing the point, else the largest within radius. WGS84 rings."""
     q = (f'[out:json][timeout:60];(way["power"="substation"](around:{radius_m},{lat},{lon});'
          f'relation["power"="substation"](around:{radius_m},{lat},{lon}););out geom meta;')
-    res = http.request(OSM["overpass"], data=urllib.parse.urlencode({"data": q}).encode(),
-                       headers={"Content-Type": "application/x-www-form-urlencoded"}, timeout=120)
+    res = overpass_post(http, q, timeout=120)
     return pick_footprint(json.loads(res["body"]), lon, lat, res["record"])
 
 
