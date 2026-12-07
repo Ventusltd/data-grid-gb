@@ -54,28 +54,39 @@ SOURCES = {
         "automated": True,
     },
     "nrw": {
-        "publisher": "Natural Resources Wales",
+        "publisher": "Welsh Government / Natural Resources Wales",
         "nation": "Wales",
-        "products": {"dsm": "NRW LiDAR DSM 1 m", "dtm": "NRW LiDAR DTM 1 m", "point_cloud": "NRW LiDAR point cloud"},
-        "portal": "https://datamap.gov.wales/",
+        "products": {"dsm": "Welsh Government LiDAR DSM 1 m (2020-2023 capture)", "dtm": "Welsh Government LiDAR DTM 1 m (2020-2023 capture)"},
+        "portal": "https://datamap.gov.wales/layers/geonode:welsh_government_lidar_tile_catalogue_2020_2023",
+        # tile catalogue with download links, one WFS request per site (EPSG:27700); earlier captures:
+        # geonode:nrw_lidar_tile_catalogue_archive
+        "catalogue_wfs": "https://datamap.gov.wales/geoserver/ows?service=WFS&version=1.0.0&request=GetFeature"
+                         "&typename=geonode%3Awelsh_government_lidar_tile_catalogue_2020_2023&outputFormat=json"
+                         "&srs=EPSG%3A27700&srsName=EPSG%3A27700",
         "licence": "OGL-3.0",
         "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
-        "attribution": "Contains Natural Resources Wales information (c) Natural Resources Wales and database right",
+        "attribution": "Contains Welsh Government and Natural Resources Wales information licensed under the Open "
+                       "Government Licence v3.0",
         "automated": False,
-        "why_not": "no machine endpoint confirmed yet; a tile placed by hand under --points or --dsm/--dtm is used",
+        "why_not": "the Welsh Government tile catalogue (WFS above, DTM/DSM 1 m, OGL v3) gives download links per tile, "
+                   "but its link fields and file format are not yet read by this pipeline; a tile URL found there can "
+                   "be passed through manual_urls",
     },
     "srsp": {
         "publisher": "Scottish Government, Scottish Remote Sensing Portal",
         "nation": "Scotland",
-        "products": {"point_cloud": "Scottish Public Sector LiDAR phases 1-6 (LAZ), where flown"},
-        "portal": "https://remotesensingdata.gov.scot/",
-        "listing": "https://srsp-open-data.s3.amazonaws.com/?list-type=2&prefix=lidar/&delimiter=/",
-        "licence": "OGL-3.0 (per phase; confirm on the portal for each tile)",
+        "products": {"dsm": "LiDAR for Scotland DSM (GeoTIFF/COG), by phase, where flown",
+                     "dtm": "LiDAR for Scotland DTM (GeoTIFF/COG), by phase, where flown"},
+        "portal": "https://remotesensingdata.gov.scot/data#/list",
+        # AWS Registry of Open Data: s3://srsp-open-data (eu-west-2), anonymous listing
+        "listing": "https://srsp-open-data.s3.eu-west-2.amazonaws.com/?list-type=2&prefix=lidar/&delimiter=/",
+        "licence": "OGL-3.0, except the phase 2 LAZ point clouds (non-commercial government licence: never used here)",
         "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
         "attribution": "Contains public sector information licensed under the Open Government Licence v3.0 "
                        "(Scottish Remote Sensing Portal)",
         "automated": False,
-        "why_not": "coverage is by phase and patchy; the workflow records the listing as evidence first",
+        "why_not": "coverage is by phase and patchy and the bucket layout is not yet read by this pipeline; the phase 2 "
+                   "LAZ files are not open (non-commercial) and must not be used",
     },
 }
 OSM = {"publisher": "OpenStreetMap contributors", "licence": "ODbL-1.0",
