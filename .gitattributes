@@ -4,3 +4,5 @@
 # Pinned snapshots and outputs are byte-exact (sha256): never convert line endings.
 datacentres/** -text
 conventional/** -text
+*.laz binary
+*.glb binary

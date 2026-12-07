@@ -1,0 +1,111 @@
+{
+ "schema": "data-grid-gb.lidar-substation-sites.v1",
+ "points_from": {
+  "repo": "Ventusltd/data-gridatlas",
+  "commit": "203f9dc3764c05153c2b95f8ace88eb543f26c1e",
+  "path": "202608291237-data-gridatlas/data/partitions/grid_substations.parquet",
+  "sha256": "1e2d2b6123d9070e866de66d0490c27f3a812f8e2536a1b6b86c792215e9c423",
+  "note": "OpenStreetMap-derived points (ODbL 1.0); the footprint polygon is fetched from OSM at build time"
+ },
+ "commissioned_year_note": "null means not known; the as-built check then says the survey may show pre-construction ground",
+ "sites": [
+  {
+   "id": "thorpe-marsh",
+   "name": "Thorpe Marsh",
+   "voltages_kv": [
+    400
+   ],
+   "operator": "National Grid",
+   "nation": "England",
+   "lidar_source": "ea",
+   "lon": -1.0894264,
+   "lat": 53.5755438,
+   "source": "GridAtlas grid_substations (OSM point)",
+   "source_feature": {
+    "feature_index": 530,
+    "original_feature_sha256": "ccea22bbf26de4885ab4cc125fb5daf56818ab965a72b09a48fd0a4581714b4b"
+   },
+   "site_commissioned_year": null,
+   "why": "order: named pilot"
+  },
+  {
+   "id": "cleve-hill",
+   "name": "Cleve Hill",
+   "voltages_kv": [
+    400
+   ],
+   "operator": "National Grid",
+   "nation": "England",
+   "lidar_source": "ea",
+   "lon": 0.9404896,
+   "lat": 51.3381981,
+   "source": "GridAtlas grid_substations (OSM point)",
+   "source_feature": {
+    "feature_index": 1810,
+    "original_feature_sha256": "11e70735c529e6dd8595ff0d56da160797d2d30662c97dda0b2c9ce3719cc67b"
+   },
+   "site_commissioned_year": null,
+   "why": "order: named pilot; a recent build, so the survey may predate it"
+  },
+  {
+   "id": "bicker-fen",
+   "name": "Bicker Fen",
+   "voltages_kv": [
+    400,
+    132
+   ],
+   "operator": "National Grid Electricity Transmission",
+   "nation": "England",
+   "lidar_source": "ea",
+   "lon": -0.2209349,
+   "lat": 52.9314045,
+   "source": "GridAtlas grid_substations (OSM point)",
+   "source_feature": {
+    "feature_index": 1326,
+    "original_feature_sha256": "3058704edb5f0865757b41aa860606d51218415d52589ee2ac614d99afcd4a80"
+   },
+   "site_commissioned_year": null,
+   "why": "order: named pilot"
+  },
+  {
+   "id": "pembroke",
+   "name": "Pembroke",
+   "voltages_kv": [
+    400
+   ],
+   "operator": "National Grid",
+   "nation": "Wales",
+   "lidar_source": "nrw",
+   "lon": -4.9894788,
+   "lat": 51.6821618,
+   "source": "GridAtlas grid_substations (OSM point)",
+   "source_feature": {
+    "feature_index": 5779,
+    "original_feature_sha256": "c73bf0bc86551f14758c3846b22d5de03a792ad233e3713fbfb09800213206b3"
+   },
+   "site_commissioned_year": null,
+   "why": "chosen: Wales, 400 kV; NRW source not automated yet"
+  },
+  {
+   "id": "denny-north",
+   "name": "Denny North",
+   "voltages_kv": [
+    400,
+    275,
+    132
+   ],
+   "operator": "SP Energy Networks",
+   "nation": "Scotland",
+   "lidar_source": "srsp",
+   "lon": -3.8894116,
+   "lat": 56.0394886,
+   "source": "GridAtlas grid_substations (OSM point)",
+   "source_feature": {
+    "feature_index": 2338,
+    "original_feature_sha256": "d1d7695dcd2c7b9a878d5ac2efa0208272b41a8b0e31161be3deb94ed71566df"
+   },
+   "site_commissioned_year": null,
+   "why": "chosen: Scotland, 400/275 kV; SRSP phase coverage to be confirmed"
+  }
+ ]
+}
