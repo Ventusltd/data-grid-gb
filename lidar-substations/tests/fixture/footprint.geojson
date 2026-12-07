@@ -1,0 +1,35 @@
+{
+ "type": "Feature",
+ "properties": {
+  "crs": "EPSG:27700",
+  "source": "synthetic fixture",
+  "estimated": false
+ },
+ "geometry": {
+  "type": "Polygon",
+  "coordinates": [
+   [
+    [
+     460330.0,
+     409100.0
+    ],
+    [
+     460470.0,
+     409100.0
+    ],
+    [
+     460470.0,
+     409220.0
+    ],
+    [
+     460330.0,
+     409220.0
+    ],
+    [
+     460330.0,
+     409100.0
+    ]
+   ]
+  ]
+ }
+}

@@ -1,0 +1,8 @@
+# Pinned, hash-locked, for CPython 3.12 on linux x86_64 (the GitHub Actions ubuntu-24.04 runner).
+# Install: python -m pip install --require-hashes --only-binary=:all: -r lidar-substations/requirements.lock
+certifi==2024.8.30 --hash=sha256:922820b53db7a7257ffbda3f597266d435245903d80737e34f8a45ff3e3230d8
+laspy==2.5.4 --hash=sha256:5fc37a8a1a5e22c98bad4123281b55e5e41784943ca251828d72c932b167583e
+lazrs==0.6.2 --hash=sha256:905e16279251047d648776b728c68e8f9040f450beb81a49d750d9173e0d76aa
+numpy==2.1.3 --hash=sha256:2312b2aa89e1f43ecea6da6ea9a810d06aae08321609d8dc0d0eda6d946a541b
+pyproj==3.7.0 --hash=sha256:34e1bbb3f89c68d4a6835c40b2da8b27680eec60e8cc7cdb08c09bcc725b2b62
+tifffile==2024.9.20 --hash=sha256:c54dc85bc1065d972cb8a6ffb3181389d597876aa80177933459733e4ed243dd
