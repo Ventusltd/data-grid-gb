@@ -72,6 +72,25 @@ def walk(get_tilemap, release_numbers, z, x, y):
     return found
 
 
+def distinct_captures(rows):
+    """One entry per distinct picture: rows (newest release first) grouped by (capture date, provider).
+
+    Esri re-renders tiles between releases, so tilemap reports a "local change" even when the capture is the same.
+    The newest release of each capture stands for it; the others are listed with it. Unknown capture dates are kept
+    one by one, never merged.
+    """
+    out, index = [], {}
+    for r in rows:
+        key = (r.get('capture_date'), r.get('provider')) if r.get('capture_date') else ('unknown', r['release'])
+        if key in index:
+            index[key]['same_capture_releases'].append({'release': r['release'], 'publish_date': r.get('publish_date')})
+        else:
+            first = dict(r, same_capture_releases=[])
+            index[key] = first
+            out.append(first)
+    return out
+
+
 def pick_attrs(a):
     keys = ('SRC_DATE2', 'SRC_DATE', 'NICE_DESC', 'SRC_DESC', 'NICE_NAME', 'SAMP_RES', 'SRC_RES', 'SRC_ACC', 'MinMapLevel', 'MaxMapLevel')
     return {k: a[k] for k in keys if k in a}

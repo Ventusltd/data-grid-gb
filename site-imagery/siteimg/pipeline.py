@@ -131,19 +131,25 @@ class Site:
             except Exception as e:
                 md = {}
                 self._err('wayback metadata %d' % r, e)
-            row = dict(by[r], points_with_this_version=len(hits[r]), **{k: md.get(k) for k in ('capture_date', 'provider', 'resolution_m', 'accuracy_m', 'layer')})
-            out.append(row)
-            cap = row.get('capture_date')
+            out.append(dict(by[r], points_with_this_version=len(hits[r]), **{k: md.get(k) for k in ('capture_date', 'provider', 'resolution_m', 'accuracy_m', 'layer')}))
+        for row in wayback.distinct_captures(out):
+            r, cap = row['release'], row.get('capture_date')
+            same = row['same_capture_releases']
             self.views.append(manifest.view(
                 'site:%s:wayback:%d' % (self.site['id'], r), 'wayback',
-                'Esri Wayback version published %s, captured %s%s' % (
-                    manifest.human_date(row['publish_date']), manifest.human_date(cap),
-                    (' (%s%s)' % (row['provider'], ', %.1f m' % row['resolution_m'] if row.get('resolution_m') else '')) if row.get('provider') else ''),
+                'Esri Wayback picture captured %s%s, published %s' % (
+                    manifest.human_date(cap),
+                    (' (%s%s)' % (row['provider'], ', %.1f m' % row['resolution_m'] if row.get('resolution_m') else '')) if row.get('provider') else '',
+                    manifest.human_date(row['publish_date'])),
                 how=row['tile_url'], date=cap, date_kind='capture; publish %s' % row['publish_date'],
                 source=wayback.CONFIG_URL, licence='Esri terms of use (displayed from Esri, never copied)',
-                credit=wayback.ATTRIBUTION, notes=['tiles are shown from Esri at view time; none are stored here'],
-                extra={'release': r, 'publish_date': row['publish_date']}))
-        self.man['wayback'] = {'releases_in_config': len(rels), 'walk_zoom': wayback.WALK_ZOOM, 'versions_with_local_changes': out}
+                credit=wayback.ATTRIBUTION,
+                notes=['tiles are shown from Esri at view time; none are stored here'] +
+                      (['the same capture is in %d older releases (Esri re-rendered it): %s' % (len(same), ', '.join(str(x['release']) for x in same))] if same else []),
+                extra={'release': r, 'publish_date': row['publish_date'], 'same_capture_releases': same}))
+        self.man['wayback'] = {'releases_in_config': len(rels), 'walk_zoom': wayback.WALK_ZOOM, 'versions_with_local_changes': out,
+                               'distinct_captures': len(wayback.distinct_captures(out)),
+                               'rule': 'tilemap local changes, newest release first; one view per distinct capture date and provider'}
         bm = self.man['basemap']
         caps = sorted(r['capture_date'] for r in out if r.get('capture_date'))
         if not bm.get('newest_capture') and caps:
@@ -279,7 +285,7 @@ class Site:
                 how=png + ' on the box grid; orange = index fell, green = index rose', date=dn, date_kind='capture pair; earlier %s' % do,
                 source={'newer': itn['id'], 'earlier': ito['id']}, licence='Copernicus Sentinel data terms (free, full and open)',
                 credit=manifest.copernicus_credit(do, dn), files=[png], newer_than_basemap=manifest.newer_than(dn, nb),
-                notes=['seasons, harvests and cloud edges also change the index; a fall is not proof of construction'],
+                notes=['seasons, harvests, tides (in coastal boxes), cloud edges and thin haze the scene classification misses also change the index; a fall is not proof of construction'],
                 extra={'bounds_bng': self.box['bounds_bng'], 'stats': stats}))
         elif 'newest' in refl:
             self.views.append(manifest.view('site:%s:change' % self.site['id'], 'change',
