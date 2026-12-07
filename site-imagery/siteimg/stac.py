@@ -30,7 +30,14 @@ def search(client, endpoint, collection, intersects, start, end, limit=100, max_
     url, method, items, pages = endpoint + '/search', 'POST', [], 0
     while url and len(items) < max_items and pages < 10:
         pages += 1
-        page = client.post_json(url, body) if method == 'POST' else client.get_json(url)
+        try:
+            page = client.post_json(url, body) if method == 'POST' else client.get_json(url)
+        except Exception as e:
+            # a catalogue that refuses an extension (sortby, query) gets one plain retry; items are sorted here anyway
+            if pages > 1 or method != 'POST' or not ('sortby' in body or 'query' in body) or ' 4' not in ' ' + str(e).split('->')[-1]:
+                raise
+            body = {k: v for k, v in body.items() if k not in ('sortby', 'query')}
+            page = client.post_json(url, body)
         items.extend(page.get('features', []))
         nxt = [l for l in page.get('links', []) if l.get('rel') == 'next']
         if not nxt or not page.get('features'):

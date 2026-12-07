@@ -143,6 +143,17 @@ class Site:
                 credit=wayback.ATTRIBUTION, notes=['tiles are shown from Esri at view time; none are stored here'],
                 extra={'release': r, 'publish_date': row['publish_date']}))
         self.man['wayback'] = {'releases_in_config': len(rels), 'walk_zoom': wayback.WALK_ZOOM, 'versions_with_local_changes': out}
+        bm = self.man['basemap']
+        caps = sorted(r['capture_date'] for r in out if r.get('capture_date'))
+        if not bm.get('newest_capture') and caps:
+            # identify gave nothing: the newest capture among the Wayback versions stands in. It is the latest date
+            # found, so it can only make "newer than the basemap" harder to claim, never easier.
+            bm.update({'newest_capture': caps[-1], 'oldest_capture': caps[0], 'capture_dates': caps,
+                       'fallback': 'World Imagery identify gave no dates; the newest Wayback capture in the box is used'})
+            for v in self.views:
+                if v['kind'] == 'basemap':
+                    v.update({'state': 'available', 'date': caps[-1], 'date_kind': 'capture (newest Wayback version in box; identify gave none)',
+                              'title': 'Esri World Imagery basemap, newest capture in the box %s (from Wayback)' % manifest.human_date(caps[-1])})
 
     # -- Sentinel-2 ---------------------------------------------------------------------------------------------
     def s2_candidates(self, start, end):

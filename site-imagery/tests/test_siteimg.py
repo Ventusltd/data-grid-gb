@@ -289,3 +289,46 @@ class Fixture(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Fallbacks(unittest.TestCase):
+    def test_search_retries_once_without_extensions_on_a_400(self):
+        calls = []
+
+        class C:
+            def post_json(self, url, body):
+                calls.append(dict(body))
+                if 'sortby' in body:
+                    raise RuntimeError('POST earth-search.aws.element84.com/v1/search -> 400')
+                return {'features': [{'id': 'a', 'properties': {'datetime': '2026-11-01'}}], 'links': []}
+        items = stac.search(C(), stac.EARTH_SEARCH, 'sentinel-2-l2a', {'type': 'Point', 'coordinates': [0, 51]}, 'a', 'b',
+                            query={'eo:cloud_cover': {'lt': 95}})
+        self.assertEqual([i['id'] for i in items], ['a'])
+        self.assertEqual(len(calls), 2)
+        self.assertNotIn('sortby', calls[1])
+
+    def test_search_does_not_retry_a_server_error(self):
+        class C:
+            def post_json(self, url, body):
+                raise RuntimeError('POST x/search -> 503')
+        with self.assertRaises(RuntimeError):
+            stac.search(C(), stac.EARTH_SEARCH, 'c', {}, 'a', 'b')
+
+    def test_basemap_falls_back_to_the_newest_wayback_capture(self):
+        tmp = tempfile.mkdtemp(prefix='siteimg-fb-')
+        self.addCleanup(shutil.rmtree, tmp, True)
+        box = geo.site_box(fixture.SITE)
+        items, s1item = fixture.make_scenes(os.path.join(tmp, 'data'), box)
+        for it in items:
+            it['_endpoint'] = stac.EARTH_SEARCH
+
+        class NoIdentify(fixture.FakeClient):
+            def get_json(self, url, params=None):
+                if url.startswith(wayback.WORLD_IMAGERY):
+                    raise RuntimeError('identify refused')
+                return super().get_json(url, params)
+        site = pipeline.Site(fixture.SITE, os.path.join(tmp, 'out'), NoIdentify(items, s1item, box), pipeline.Options(zooms=()), now=fixture.NOW)
+        man = site.build()
+        self.assertEqual(man['basemap']['newest_capture'], '2025-04-03')
+        self.assertIn('fallback', man['basemap'])
+        self.assertEqual(manifest.verify(site.dir), [])
