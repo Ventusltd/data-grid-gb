@@ -113,11 +113,13 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
     built = survey.get("site_commissioned_year")
     years = sorted({int(str(d)[:4]) for d in dates if str(d)[:4].isdigit()})
     if built is None or not years:
-        as_built = "unknown: survey year or build year not known; may show pre-construction ground"
+        as_built = ("unknown: survey year or construction year not established; the current equipment geometry "
+                    "has not been verified and the model may show pre-construction ground")
     elif min(years) >= built:
         as_built = "survey postdates the commissioning year"
     else:
-        as_built = "pre-construction ground: a survey predates the commissioning year; not read as the asset"
+        as_built = ("pre-construction ground: a survey predates the commissioning year; not read as the asset, "
+                    "and the current equipment geometry has not been verified")
     manifest = {
         "schema": SCHEMA, "pipeline_version": VERSION, "label": LABEL,
         "not": "Not an engineering survey. Equipment thinner than the point spacing (busbars, conductors, insulators) "
@@ -128,6 +130,22 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
         "footprint": {k: v for k, v in footprint.items() if k != "rings_bng"} | {
             "rings_bng": [[[round(x, 2), round(y, 2)] for x, y in r] for r in rings],
             "label": "estimated footprint (no mapped polygon)" if footprint.get("estimated") else "mapped footprint"},
+        "geometry_provenance": {
+            "measured": "surface and ground heights at LiDAR returns (height.png where a cell holds a return)",
+            "derived": "ground under structures (interpolated, counted in stats.dtm_cells_interpolated); surface gaps "
+                       "of up to 2 cells filled from neighbours (stats.dsm_cells_filled_from_neighbours); the mesh, "
+                       "which merges 1 m columns into boxes",
+            "estimated": "the ground / structure / vegetation classes; the footprint if footprint.estimated is true",
+            "unavailable": "equipment thinner than the point spacing (busbars, conductors, insulators, bushings); "
+                           "anything built after the survey; cells marked no data. Nothing is invented to fill them: "
+                           "no procedural transformers, gantries or pylons are added",
+        },
+        "licences": {
+            "lidar": sorted({i.get("licence") for i in inputs if i.get("licence")}),
+            "footprint": footprint.get("licence"),
+            "note": "LiDAR heights (OGL) and OSM footprints (ODbL 1.0) are kept apart: the rasters and mesh hold only "
+                    "LiDAR-derived values; the footprint rings, from OSM, sit only in this manifest's footprint field",
+        },
         "crs": "EPSG:27700", "transform_wgs84_to_bng": transform,
         "input_mode": mode, "inputs": inputs, "decoded_input_sha256": decoded,
         "survey": {"dates": dates, "years": years, "site_commissioned_year": built, "as_built_check": as_built},

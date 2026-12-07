@@ -8,6 +8,15 @@ insulators are thinner than the point spacing, so they are not modelled. Every c
 vegetation) is an estimate. A survey flown before a site was built shows the ground before construction. The
 manifest says so, and where either year is unknown it says the model may show pre-construction ground.
 
+## What each model says about itself
+
+Each manifest has a `geometry_provenance` section that lists which geometry is measured, derived, estimated or
+unavailable. Nothing is invented: no procedural transformers, gantries or pylons are added where LiDAR cannot
+resolve them. Each manifest also has a `licences` section that keeps OGL LiDAR separate from ODbL OSM footprints.
+The rasters and the mesh hold LiDAR-derived values only. A survey whose year cannot be set against the
+construction year is reported as "the current equipment geometry has not been verified". No national run starts
+until the five pilot sites are verified against imagery.
+
 ## Status
 
 | part | state |
@@ -29,7 +38,7 @@ the OSM `power=substation` polygon fetched at build time. If there is none, a 30
 1. Footprint: the OSM polygon that contains the site point, else the largest within 600 m, else the labelled
    square. Clip box = footprint + 25 m, snapped to whole metres on the British National Grid.
 2. Fetch (rule R5 of ventus-grid-engine `docs/site-tile.md`): one request at a time, at least 40 s apart per host,
-   at most 16 per host per run, 5 min back-off doubling to 1 h on 403/429, then stop. Raw tiles are read in a
+   at most 16 per host per run (and one `build` dispatch a day, so at most 16 a day: rule R5's daily cap), 5 min back-off doubling to 1 h on 403/429, then stop. Raw tiles are read in a
    temporary folder and deleted. Only derived products and receipts (URL, time, bytes, SHA-256) are kept.
    For England: the EA survey catalogue is asked for point-cloud tiles (newest National LIDAR Programme
    year per tile). If it lists none, the Composite DSM and DTM 1 m are taken from WCS.
@@ -65,8 +74,10 @@ python -m lidarsub fetch-build --sites sites.pilot.json --out /tmp/lidar-out    
 
 ## Sizes and where the data lives
 
-Synthetic fixture (160 x 140 m, about 2.3 points per m2): 147 kB a site in all, of which the mesh is 74 kB and the
-height PNG 26 kB. A real 400 kV site (about 300 x 400 m) is estimated at 150 to 700 kB. The pilot's five sites stay
+Synthetic fixture (160 x 140 m, about 2.3 points per m2): 147 kB a site in all. The mesh is 74 kB (27 kB gzip,
+4,980 triangles) and the height PNG 26 kB. Phone cost (draw time, memory, frame rate) is not measured here. Drone
+View draws on a 2D canvas, so a glTF file does not prove it can be shown; that rendering path belongs to ENGINE-1
+and must be measured there. A real 400 kV site (about 300 x 400 m) is estimated at 150 to 700 kB. The pilot's five sites stay
 under 4 MB and can be committed as an immutable `lidar-substations/<YYYYMMDDHHMM>-<run>/` snapshot by a reviewed
 step. All 275 and 400 kV sites (about 400) would be roughly 100 to 250 MB. They go to one GitHub Release per
 generation, with only the manifests and `index.json` committed. Raw LAZ is never stored (rule R5). One 5 km EA tile

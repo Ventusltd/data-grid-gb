@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import sys
 import tempfile
@@ -233,6 +234,8 @@ def cmd_index(a) -> int:
                              "manifest_sha256": sha256_file(mp),
                              "files": {k: v for k, v in m["files"].items()},
                              "lazy_bytes": m["files"]["mesh.glb"]["bytes"] + m["files"]["height.png"]["bytes"],
+                             "mesh_gzip_bytes": len(gzip.compress((mp.parent / "mesh.glb").read_bytes(), 9, mtime=0)),
+                             "mesh_triangles": sum(v["triangles"] for v in m["mesh"]["primitives"].values()),
                              "as_built_check": m["survey"]["as_built_check"],
                              "licences": sorted({i.get("licence") for i in m["inputs"]})})
     (root / "index.json").write_text(json.dumps(idx, indent=1, sort_keys=True) + "\n")

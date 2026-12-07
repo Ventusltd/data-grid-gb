@@ -184,6 +184,9 @@ class TestManifest(unittest.TestCase):
         self.assertTrue(m["survey"]["as_built_check"].startswith("unknown"))
         self.assertGreater(m["stats"]["point_density_per_m2"], 1.5)
         self.assertEqual(m["footprint"]["label"], "mapped footprint")
+        self.assertIn("not been verified", m["survey"]["as_built_check"])
+        self.assertEqual(set(m["geometry_provenance"]), {"measured", "derived", "estimated", "unavailable"})
+        self.assertIn("Nothing is invented", m["geometry_provenance"]["unavailable"])
 
     def test_verify_passes_then_catches_tampering(self):
         root = Built.get()
