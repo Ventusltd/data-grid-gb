@@ -29,7 +29,7 @@ until the five pilot sites are verified against imagery.
 | part | state |
 |---|---|
 | pipeline (clip, classify, raster, mesh, manifest, verify, index) | built; offline tests pass on a synthetic fixture |
-| real fetch (OSM footprints, EA point clouds, EA DSM/DTM fallback) | written, **not yet run**: the agent shell that wrote it cannot reach the hosts. It runs only in the `build` job of `.github/workflows/lidar-substations.yml`. |
+| real fetch (OSM footprints, EA point clouds, EA DSM/DTM fallback) | runs only in the `build` job of `.github/workflows/lidar-substations.yml` (the agent shell cannot reach the hosts). First run 47721102547 built nothing (Overpass 502, catalogue 404 was fatal; fixed in #16). An offline end-to-end test (`tests/test_fetch_offline.py`) now drives the whole fetch-build path with a fake network. |
 | Wales (NRW) and Scotland (SRSP) | no machine endpoint confirmed. Sites are reported as "no measured surface here", never drawn as 0 m. A tile URL found by hand can be passed through the workflow's `manual_urls` input. |
 | checked against satellite pictures | not done yet; do it on the first real build |
 
@@ -42,13 +42,24 @@ the OSM `power=substation` polygon fetched at build time. If there is none, a 30
 
 ## Method
 
-1. Footprint: the OSM polygon that contains the site point, else the largest within 600 m, else the labelled
-   square. Clip box = footprint + 25 m, snapped to whole metres on the British National Grid.
+1. Footprint: the ring in `sites.pilot.json` (OSM `power=substation` outer rings already matched to the GridAtlas
+   feature index by Grid Explorer, `substations-footprints.odbl.json` at globalgrid2050@dafbee5a, ODbL); else the
+   OSM polygon that contains the site point (Overpass), else the largest within 600 m, else the labelled square. Clip box = footprint + 25 m, snapped to whole metres on the British National Grid.
 2. Fetch (rule R5 of ventus-grid-engine `docs/site-tile.md`): one request at a time, at least 40 s apart per host,
    at most 16 per host per run (and one `build` dispatch a day, so at most 16 a day: rule R5's daily cap), 5 min back-off doubling to 1 h on 403/429, then stop. Raw tiles are read in a
    temporary folder and deleted. Only derived products and receipts (URL, time, bytes, SHA-256) are kept.
    For England: the EA survey catalogue is asked for point-cloud tiles (newest National LIDAR Programme
-   year per tile). If it lists none, the Composite DSM and DTM 1 m are taken from WCS.
+   year per tile). If it lists none, or fails (it answered 404 on 7 December, after which it is skipped for the
+   run), the Composite **First Return** DSM and the DTM 1 m come from WCS as **whole 2,048 m lattice tiles** of the
+   British National Grid (rule R5), each product of each tile fetched once per run and shared by every site and
+   tower inside it, clipped to each service's envelope. The coverage ids are known (Grid Explorer's r5.mjs), so no
+   GetCapabilities request is spent unless the service refuses an id. Each tile's receipt holds its URL, bytes,
+   SHA-256 of the file, and the receipt hash defined as in r5.mjs (SHA-256 of the decoded Float32 cells,
+   little-endian, rows north to south, before masking), so the browser and this pipeline agree on one tile. Cells
+   are measured ground by r5.mjs's rule (non-finite, nodata, below -1e30 or above 1e5, or a run of 16 or more exact
+   zeros without a nodata tag, are not ground; never 0 m). Overpass (not a LiDAR service) waits 30 s, then 60 s on a
+   refusal, then is given up for the run; a LiDAR host that still refuses after the 1-hour pause is stopped for
+   the run. Survey years under the site come from the EA survey index (best effort).
 3. Classify on a 1 m grid. Noise (ASPRS 7, 18) is dropped. Ground is the file's class 2 where used, else a 45 m
    windowed minimum + 0.5 m. Above 1 m: the file's classes where present (3-5 vegetation, 6 building), else
    multiple-return share and height roughness. Gaps of up to 2 cells in the surface are filled from neighbours.
@@ -64,8 +75,21 @@ the OSM `power=substation` polygon fetched at build time. If there is none, a 30
    products, requests, file and decoded SHA-256, licence and attribution for each), survey dates and the as-built
    check, the raster georeference, mesh counts, statistics (measured point density, class cells, structure height
    p50/p95/max) and the SHA-256 of every file.
-6. `verify` fails closed on a missing or changed label, a file whose hash differs, or an input without a licence.
-   `index` writes `index.json` with each site's WGS84 box and lazy-load bytes.
+6. `towers.json` (schema `data-grid-gb.lidar-towers.v1`, raster path): for every OSM `power=tower` or `pole` on a
+   mapped power line inside the site's lattice tiles, the height from LiDAR: top = highest surface within 5 m,
+   base = median ground 10-15 m out. Accepted for 15-200 m (towers; river crossings reach about 190 m) or 6-30 m
+   (poles), otherwise `no_signal` or `implausible` and the engine keeps its procedural height. From the first-return
+   DSM an accepted height is `lidar_derived`; a thin tower top can still read low at 1 m. (From a last-return
+   surface it would be only a lower bound, `lidar_lower_bound`.) Positions are
+   the mapped points, never moved; `peak_offset_m` is evidence for placement checks.
+7. `cross_check_osm` in the manifest: how many OSM building outlines in the site have LiDAR blocks over at least
+   half their area, how many LiDAR block cells fall inside mapped buildings, and how many mapped power-equipment
+   items have a block on them. OSM outlines are mostly traced from aerial imagery, so this is an indirect check.
+   It does not replace looking at the satellite picture, which still needs a person or lane with imagery.
+8. `verify` fails closed on a missing or changed label, any file whose hash differs from the manifest (towers.json
+   included), or an input without a licence. `index` writes `index.json` with each site's WGS84 box and lazy-load
+   bytes. With `snapshot=true` the build job pushes the verified products to branch `lidar/snapshot-<run>` (never
+   main) for a reviewed pull request.
 
 ## Run
 

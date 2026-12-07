@@ -59,7 +59,7 @@ def _georef(grid: Grid) -> dict:
 
 def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = None,
                rasters: dict | None = None, inputs: list[dict], survey: dict, cell: float = 1.0,
-               margin_m: float = 25.0, transform: str | None = None) -> dict:
+               margin_m: float = 25.0, transform: str | None = None, osm_features: dict | None = None) -> dict:
     """footprint: {'rings_bng': [...], 'source': ..., 'estimated': bool, ...}. Exactly one of points / rasters.
     survey: {'dates': [...], 'site_commissioned_year': int|None}. Returns the manifest (also written)."""
     out.mkdir(parents=True, exist_ok=True)
@@ -167,6 +167,11 @@ def build_site(site: dict, footprint: dict, out: Path, *, points: dict | None = 
         },
         "files": {name: {"bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()} for name, data in blobs.items()},
     }
+    if osm_features is not None:
+        from .towers import osm_cross_check
+        manifest["cross_check_osm"] = osm_cross_check(res.classes, grid.x0, grid.y1, cell, inside,
+                                                      osm_features.get("buildings", []),
+                                                      osm_features.get("equipment", []))
     (out / "manifest.json").write_text(json.dumps(manifest, indent=1, sort_keys=True, default=_jsonable) + "\n")
     return manifest
 
@@ -190,7 +195,8 @@ def verify_site(d: Path) -> list[str]:
         problems.append(f"{d}: label missing or changed")
     if m.get("schema") != SCHEMA:
         problems.append(f"{d}: schema {m.get('schema')!r}")
-    for name in FILES:
+    names = list(FILES) + sorted(set(m.get("files", {})) - set(FILES))
+    for name in names:
         rec = m.get("files", {}).get(name)
         p = d / name
         if not rec or not p.exists():
