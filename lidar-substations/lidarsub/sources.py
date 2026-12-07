@@ -46,6 +46,11 @@ SOURCES = {
         "wcs_coverage_hint": {"dtm": "13787b9a-26a4-4775-8523-806d13af58fc__Lidar_Composite_Elevation_DTM_1m",
                               "dsm": "df4e3ec3-315e-48aa-aaaf-b5ae74d7b2bb__Lidar_Composite_Elevation_FZ_DSM_1m"},
         "wcs_envelope": {"dtm": (80000, 4000, 656000, 665000), "dsm": (133000, 11000, 656000, 657601)},
+        # The same EA composite products as cloud-optimised GeoTIFFs on Source Cooperative (rebalance-earth/ea-dem,
+        # OGL v3 redistribution), one file per OS 5 km tile; cosmic's lidar-tr06 workflow read the DTM from here on
+        # 7 Dec 2026 (run 47726047913). Not the EA's own service, so a refusal there does not touch this host.
+        "sourcecoop": {"base": "https://data.source.coop/rebalance-earth/ea-dem/",
+                       "dtm": "DTM/DEFLATE/{tile}_DTM_1m.tif", "dsm": "FZ_DSM/DEFLATE/{tile}_FZ_DSM_1m.tif"},
         "licence": "OGL-3.0",
         "licence_url": "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
         "attribution": "Contains Environment Agency information (c) Environment Agency and/or database right",
@@ -379,3 +384,43 @@ def ea_survey_years(http: Polite, bb_wgs84: tuple[float, float, float, float]) -
     except Exception as e:  # noqa: BLE001 - recorded; unknown stays unknown
         ev["error"] = f"{type(e).__name__}: {e}"
         return {"years": [], "evidence": ev}
+
+
+def read_geotiff_window(path: Path, box: tuple[float, float, float, float]):
+    """Cells of a north-up 1 m GeoTIFF inside box (e0, n0, e1, n1), placed on a box-sized grid (NaN outside the file
+    and where not measured ground). The georeference is read from the file's own tags (ModelPixelScale 33550,
+    ModelTiepoint 33922), never assumed. Returns (array, receipt hash of the file's decoded cells, file box)."""
+    import tifffile
+    with tifffile.TiffFile(path) as t:
+        page = t.pages[0]
+        scale = page.tags.get(33550)
+        tie = page.tags.get(33922)
+        if scale is None or tie is None:
+            raise ValueError(f"{path.name}: no GeoTIFF georeference tags; refusing to guess where it lies")
+        sx, sy = float(scale.value[0]), float(scale.value[1])
+        if abs(sx - 1.0) > 1e-6 or abs(sy - 1.0) > 1e-6:
+            raise ValueError(f"{path.name}: cell size {sx} x {sy} m, expected 1 m")
+        i, j, _, x, y, _ = (float(v) for v in tie.value[:6])
+        x0, y1 = x - i * sx, y + j * sy
+        raw = page.asarray()
+        tag = page.tags.get(42113)
+        nod = None
+        if tag is not None:
+            try:
+                nod = float(str(tag.value).strip("\x00 "))
+            except ValueError:
+                nod = None
+    raw32 = np.ascontiguousarray(raw, dtype="<f4")
+    receipt = hashlib.sha256(raw32.tobytes()).hexdigest()
+    h, w = raw32.shape
+    fbox = (x0, y1 - h, x0 + w, y1)
+    e0, n0, e1, n1 = box
+    out = np.full((int(round(n1 - n0)), int(round(e1 - e0))), np.nan, dtype=np.float64)
+    c0, c1 = max(0, int(round(e0 - x0))), min(w, int(round(e1 - x0)))
+    r0, r1 = max(0, int(round(y1 - n1))), min(h, int(round(y1 - n0)))
+    if c1 > c0 and r1 > r0:
+        part = raw32[r0:r1, c0:c1].astype(np.float64)
+        part = np.where(measured_mask(part, nod), part, np.nan)
+        oc, orow = int(round(x0 + c0 - e0)), int(round(n1 - (y1 - r0)))
+        out[orow:orow + (r1 - r0), oc:oc + (c1 - c0)] = part
+    return out, receipt, fbox

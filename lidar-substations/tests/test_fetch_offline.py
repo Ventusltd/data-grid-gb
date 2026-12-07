@@ -133,7 +133,7 @@ class TestFetchBuildOffline(unittest.TestCase):
                 (td / "sites.json").write_text(json.dumps(sites))
                 (td / "work").mkdir()
                 rc = cli.main(["fetch-build", "--sites", str(td / "sites.json"), "--out", str(td / "out"),
-                               "--work", str(td / "work"), "--no-proj-network", "--strict"])
+                               "--work", str(td / "work"), "--no-proj-network", "--strict", "--source", "ea-wcs"])
                 self.assertEqual(rc, 0)
                 rep = json.loads((td / "out" / "run-report.json").read_text())
                 tm = rep["sites"]["thorpe-marsh"]
@@ -173,6 +173,74 @@ class TestFetchBuildOffline(unittest.TestCase):
                 self.assertLessEqual(len(ea), 16)
         finally:
             sources.Polite = orig
+
+
+def geotiff_bytes(a, e0, n1):
+    """A north-up 1 m GeoTIFF whose top-left corner is (e0, n1) in BNG, as the Source Cooperative COGs are."""
+    import tifffile
+    b = io.BytesIO()
+    tifffile.imwrite(b, a, extratags=[(33550, "d", 3, (1.0, 1.0, 0.0), False),
+                                      (33922, "d", 6, (0.0, 0.0, 0.0, float(e0), float(n1), 0.0), False)])
+    return b.getvalue()
+
+
+class FakeSourceCoop(FakeHttp):
+    """Serves the 5 km tile names round Thorpe Marsh as small GeoTIFFs covering 1,200 m round the site (cells outside
+    them are no data, as at a coast); counts what is asked."""
+
+    def request(self, url, data=None, headers=None, timeout=600, stream_to=None):
+        if "data.source.coop" not in url:
+            if "environment.data.gov.uk" in url:
+                raise AssertionError(f"the EA service must not be contacted on the sourcecoop path: {url}")
+            return super().request(url, data, headers, timeout, stream_to)
+        self.calls.append(url)
+        e0, n1 = E - 600.0, N + 600.0
+        dsm, dtm = tile_arrays(e0, n1 - 1200.0, e0 + 1200.0, n1)
+        if "FZ_DSM" in url:
+            body = geotiff_bytes(dsm, e0, n1)
+        elif "/DTM/" in url:
+            body = geotiff_bytes(dtm, e0, n1)
+        else:
+            raise AssertionError(url)
+        rec = {"url": url, "status": 200, "bytes": len(body)}
+        self.log.append(rec)
+        Path(stream_to).write_bytes(body)
+        return {"record": rec, "body": None}
+
+
+class TestSourceCoopPath(unittest.TestCase):
+    def test_end_to_end_without_the_ea_service(self):
+        fake = FakeSourceCoop()
+        orig = sources.Polite
+        sources.Polite = lambda **kw: fake
+        try:
+            with tempfile.TemporaryDirectory() as td:
+                td = Path(td)
+                sites = {"sites": [{"id": "thorpe-marsh", "name": "Thorpe Marsh", "nation": "England", "lidar_source": "ea",
+                                    "lon": LON, "lat": LAT, "voltages_kv": [400], "site_commissioned_year": None}]}
+                (td / "sites.json").write_text(json.dumps(sites)); (td / "work").mkdir()
+                rc = cli.main(["fetch-build", "--sites", str(td / "sites.json"), "--out", str(td / "out"),
+                               "--work", str(td / "work"), "--no-proj-network", "--strict"])
+                self.assertEqual(rc, 0)
+                rep = json.loads((td / "out" / "run-report.json").read_text())
+                self.assertEqual(rep["sites"]["thorpe-marsh"]["status"], "built", rep["sites"]["thorpe-marsh"])
+                self.assertNotIn("environment.data.gov.uk", rep["requests_per_host"])
+                sc = [c for c in fake.calls if "data.source.coop" in c]
+                self.assertEqual(len(sc), len(set(sc)), "a 5 km file was downloaded twice")
+                self.assertTrue(any("SE60nw_DTM_1m.tif" in c for c in sc) and any("SE60nw_FZ_DSM_1m.tif" in c for c in sc), sc)
+                m = json.loads((td / "out" / "thorpe-marsh" / "manifest.json").read_text())
+                self.assertAlmostEqual(m["stats"]["structure_height_m_p50"], 11.0, delta=0.5)
+                self.assertEqual(m["survey"]["years"], [])
+                self.assertTrue(all(len(f["decoded_sha256"]) == 64 for i in m["inputs"] for f in i["files"] if "decoded_sha256" in f))
+                self.assertEqual(cli.main(["verify", str(td / "out")]), 0)
+                self.assertFalse(any(p.name.endswith(".tif") for p in (td / "work").rglob("*")), "5 km source files kept")
+        finally:
+            sources.Polite = orig
+
+    def test_quadrant_names(self):
+        self.assertEqual(cli._sc_quadrants((460000.0, 409000.0, 461000.0, 410000.0)), ["SE60nw"])
+        self.assertEqual(cli._sc_quadrants((604200.0, 163900.0, 605000.0, 164100.0)), ["TR06sw"])
+        self.assertEqual(cli._sc_quadrants((604900.0, 164900.0, 605100.0, 165100.0)), ["TR06ne", "TR06nw", "TR06se", "TR06sw"])
 
 
 class TestR5Agreement(unittest.TestCase):

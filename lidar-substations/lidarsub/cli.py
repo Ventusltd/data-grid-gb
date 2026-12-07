@@ -175,7 +175,67 @@ def _r5_tile(http, prod: str, e0: int, n0: int):
     return _TILE_CACHE[key]
 
 
-def _fetch_rasters_ea(http, rings_bng, cell: float):
+_SC_CACHE: dict = {}
+
+
+def _sc_quadrants(box) -> list[str]:
+    """OS 5 km tile names (Source Cooperative spelling, e.g. TR06ne) that a BNG box touches."""
+    from .geo import os_tile_5km
+    names = []
+    e = (box[0] // 5000) * 5000
+    while e < box[2]:
+        n = (box[1] // 5000) * 5000
+        while n < box[3]:
+            t = os_tile_5km(e + 1, n + 1)
+            names.append(t[:4] + t[4:].lower())
+            n += 5000
+        e += 5000
+    return sorted(set(names))
+
+
+def _r5_tile_sourcecoop(http, prod: str, e0: int, n0: int, work: Path):
+    """One 2,048 m lattice tile of one product cut from the Source Cooperative 5 km COGs that cover it. Each 5 km file
+    is downloaded at most once per run and deleted with the run's temporary folder (no raw mirror kept)."""
+    import numpy as np
+    from .geo import R5_TILE_M, r5_tile_id
+    from .sources import SOURCES, read_geotiff_window
+    key = ("sc", prod, e0, n0)
+    if key in _TILE_CACHE:
+        return _TILE_CACHE[key]
+    card = SOURCES["ea"]
+    sc = card["sourcecoop"]
+    box = (e0, n0, e0 + R5_TILE_M, n0 + R5_TILE_M)
+    arr = np.full((R5_TILE_M, R5_TILE_M), np.nan)
+    files = []
+    for q in _sc_quadrants(box):
+        url = sc["base"] + sc[prod].format(tile=q)
+        if url not in _SC_CACHE:
+            f = work / f"sc-{prod}-{q}.tif"
+            try:
+                rec = http.request(url, stream_to=f, timeout=900)["record"]
+                _SC_CACHE[url] = (f, rec)
+            except Exception as ex:  # noqa: BLE001 - a missing 5 km file is no data there, never 0 m
+                _SC_CACHE[url] = (None, {"url": url, "error": f"{type(ex).__name__}: {ex}"})
+        f, rec = _SC_CACHE[url]
+        entry = {"tile": q, "request": rec}
+        if f is not None:
+            part, raw_sha, fbox = read_geotiff_window(f, box)
+            have = np.isfinite(part)
+            arr[have] = part[have]
+            entry.update(decoded_sha256=raw_sha, file_box_bng=[round(v, 2) for v in fbox])
+        files.append(entry)
+    receipt = {"source": card["publisher"] + " (Source Cooperative copy, rebalance-earth/ea-dem)",
+               "product": card["products"][prod], "tile_id": r5_tile_id(e0, n0), "tile_bng": list(box),
+               "files": files, "valid_share": round(float(np.isfinite(arr).mean()), 4), "survey_year": None,
+               "decoded_sha256": None,
+               "decoded_sha256_rule": "per 5 km source file: SHA-256 of its decoded Float32 cells, little-endian, rows "
+                                      "north to south, before masking (Grid Explorer r5.mjs cellSha256)",
+               "licence": card["licence"], "licence_url": card["licence_url"], "attribution": card["attribution"]}
+    _TILE_CACHE[key] = (arr, receipt)
+    return _TILE_CACHE[key]
+
+
+def _fetch_rasters_ea(http, rings_bng, cell: float, source: str = "ea-wcs", work: Path | None = None):
     """DSM and DTM for a site from the R5 lattice tiles it touches. Returns the site-grid crop, the receipts and
     the whole mosaic (for tower heights inside the same tiles)."""
     import numpy as np
@@ -191,7 +251,8 @@ def _fetch_rasters_ea(http, rings_bng, cell: float):
     for prod in ("dsm", "dtm"):
         m = np.full((mn1 - mn0, me1 - me0), np.nan)
         for (e0, n0) in tiles:
-            arr, receipt = _r5_tile(http, prod, e0, n0)
+            arr, receipt = (_r5_tile_sourcecoop(http, prod, e0, n0, work) if source == "sourcecoop"
+                            else _r5_tile(http, prod, e0, n0))
             r0 = mn1 - (n0 + R5_TILE_M)
             c0 = e0 - me0
             m[r0:r0 + R5_TILE_M, c0:c0 + R5_TILE_M] = arr
@@ -275,7 +336,8 @@ def cmd_fetch_build(a) -> int:
     manual = json.loads(a.manual_urls) if a.manual_urls else {}
     http = Polite(min_interval=a.interval, cap=a.cap)
     from . import sources as _src
-    _TILE_CACHE.clear(); _STATE.clear(); _src._COVERAGE_CACHE.clear(); _src._SURVEY_COLLECTIONS.clear()
+    _TILE_CACHE.clear(); _STATE.clear(); _SC_CACHE.clear(); _src._COVERAGE_CACHE.clear(); _src._SURVEY_COLLECTIONS.clear()
+    run_tmp = tempfile.TemporaryDirectory(dir=a.work)    # 5 km source files live here for the run only, then go
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     report = {"label": LABEL, "started_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "sites": {}}
@@ -311,6 +373,18 @@ def cmd_fetch_build(a) -> int:
                                        "licence": card["licence"], "licence_url": card["licence_url"],
                                        "attribution": card["attribution"]})
                     points = read_points(paths, snap_bbox(bbox(fp["rings_bng"], 25.0), 1.0))
+                elif site["lidar_source"] == "ea" and a.source == "sourcecoop":
+                    rasters, inputs, mosaic = _fetch_rasters_ea(http, fp["rings_bng"], 1.0, "sourcecoop", Path(run_tmp.name))
+                    years = []                     # the composite names no survey year; the EA index is not asked
+                    evidence["source"] = "Source Cooperative COGs (rebalance-earth/ea-dem); EA service not contacted"
+                    import numpy as np
+                    for prod in ("dsm", "dtm"):
+                        share = float(np.isfinite(rasters[prod]).mean())
+                        if share < 0.2:
+                            errs = [f.get("request", {}).get("error") for i in inputs if i["product"] == SOURCES["ea"]["products"][prod]
+                                    for f in i.get("files", []) if f.get("request", {}).get("error")]
+                            raise RuntimeError(f"no measured {prod.upper()} over this site ({share:.0%} of cells); "
+                                               f"source errors: {errs[:2]}")
                 elif site["lidar_source"] == "ea":
                     got, evidence = _fetch_points_ea(http, fp["rings_bng"], work, network=a.proj_network)
                     if got:
@@ -382,6 +456,12 @@ def cmd_fetch_build(a) -> int:
             print(f"  {sid}: FAILED {ex}", flush=True)
         report["sites"][sid] = status
     report["requests"] = http.log
+    report["requests_per_host"] = {}
+    for r in http.log:
+        hst = r["url"].split("/")[2]
+        report["requests_per_host"][hst] = report["requests_per_host"].get(hst, 0) + 1
+    print("  requests per host: " + json.dumps(report["requests_per_host"], sort_keys=True), flush=True)
+    run_tmp.cleanup()
     report["finished_utc"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     (out / "run-report.json").write_text(json.dumps(report, indent=1, sort_keys=True) + "\n")
     return rc if a.strict else 0
@@ -436,6 +516,8 @@ def main(argv=None) -> int:
     p.add_argument("--manual-urls"); p.add_argument("--work")
     p.add_argument("--interval", type=float, default=40.0); p.add_argument("--cap", type=int, default=16)
     p.add_argument("--strict", action="store_true")
+    p.add_argument("--source", choices=("sourcecoop", "ea-wcs"), default="sourcecoop",
+                   help="England: Source Cooperative COGs of the EA composite (default) or the EA's own catalogue/WCS")
     p.add_argument("--no-proj-network", dest="proj_network", action="store_false",
                    help="do not let PROJ fetch the OSTN15 grid (offline tests); the manifest records the operation used")
     p.set_defaults(fn=cmd_fetch_build)
