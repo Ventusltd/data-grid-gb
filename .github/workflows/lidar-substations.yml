@@ -34,6 +34,9 @@ on:
       snapshot:
         description: 'true = push verified products to branch lidar/snapshot-<run> for a reviewed pull request (never main)'
         default: 'false'
+      source:
+        description: 'England: sourcecoop (EA composite COGs on Source Cooperative; the EA service is not contacted) or ea-wcs'
+        default: 'sourcecoop'
 
 permissions:
   contents: read
@@ -91,6 +94,7 @@ jobs:
       CAP: ${{ github.event.inputs.cap }}
       INTERVAL: ${{ github.event.inputs.interval }}
       SNAPSHOT: ${{ github.event.inputs.snapshot }}
+      SOURCE_INPUT: ${{ github.event.inputs.source }}
       PROJ_NETWORK: 'ON'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -103,6 +107,7 @@ jobs:
           echo "$CAP" | grep -Eq '^[0-9]{1,2}$' && [ "$CAP" -le 16 ] || { echo "::error::cap must be 1-16"; exit 1; }
           echo "$INTERVAL" | grep -Eq '^[0-9]+$' && [ "$INTERVAL" -ge 40 ] || { echo "::error::interval must be >= 40"; exit 1; }
           case "$SNAPSHOT" in true|false) ;; *) echo "::error::snapshot must be true or false"; exit 1;; esac
+          case "$SOURCE_INPUT" in sourcecoop|ea-wcs) ;; *) echo "::error::source must be sourcecoop or ea-wcs"; exit 1;; esac
       - name: Install hash-pinned dependencies
         run: python -m pip install --require-hashes '--only-binary=:all:' -r requirements.lock
       - name: Offline tests first
@@ -110,7 +115,7 @@ jobs:
       - name: Fetch and build (rule R5 pacing; one site's failure is recorded, never drawn as flat ground)
         run: |
           mkdir -p "$RUNNER_TEMP/work" "$RUNNER_TEMP/out"
-          args=(fetch-build --sites sites.pilot.json --out "$RUNNER_TEMP/out" --work "$RUNNER_TEMP/work" --cap "$CAP" --interval "$INTERVAL")
+          args=(fetch-build --sites sites.pilot.json --out "$RUNNER_TEMP/out" --work "$RUNNER_TEMP/work" --cap "$CAP" --interval "$INTERVAL" --source "$SOURCE_INPUT")
           [ -n "$IDS" ] && args+=(--ids "$IDS")
           [ -n "$MANUAL_URLS" ] && args+=(--manual-urls "$MANUAL_URLS")
           python -m lidarsub "${args[@]}"

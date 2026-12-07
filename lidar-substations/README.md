@@ -48,7 +48,12 @@ the OSM `power=substation` polygon fetched at build time. If there is none, a 30
 2. Fetch (rule R5 of ventus-grid-engine `docs/site-tile.md`): one request at a time, at least 40 s apart per host,
    at most 16 per host per run (and one `build` dispatch a day, so at most 16 a day: rule R5's daily cap), 5 min back-off doubling to 1 h on 403/429, then stop. Raw tiles are read in a
    temporary folder and deleted. Only derived products and receipts (URL, time, bytes, SHA-256) are kept.
-   For England: the EA survey catalogue is asked for point-cloud tiles (newest National LIDAR Programme
+   For England the default source (`--source sourcecoop`, the workflow's `source` input) is the same EA composite
+   DTM and First Return DSM as cloud-optimised GeoTIFFs on Source Cooperative (rebalance-earth/ea-dem, OGL v3), one
+   file per OS 5 km tile, each downloaded once per run and deleted after it; the EA's own service is not contacted.
+   It was added after the EA service refused the second build run's WCS requests through the full 1-hour back-off
+   (7 Dec, run 47722099392); R5 rule 3 then stops that fetcher until a person restarts it. With `--source ea-wcs`,
+   the EA survey catalogue is asked for point-cloud tiles (newest National LIDAR Programme
    year per tile). If it lists none, or fails (it answered 404 on 7 December, after which it is skipped for the
    run), the Composite **First Return** DSM and the DTM 1 m come from WCS as **whole 2,048 m lattice tiles** of the
    British National Grid (rule R5), each product of each tile fetched once per run and shared by every site and
