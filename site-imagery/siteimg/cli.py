@@ -23,7 +23,8 @@ def load_sites(path, ids=None):
 def cmd_build(a):
     from .net import Client
     os.environ.setdefault('PROJ_NETWORK', 'ON')
-    opts = pipeline.Options(lookback_days=a.lookback_days, max_box_cloud=a.max_box_cloud, extra_scenes=a.extra_scenes)
+    zooms = () if a.zooms == 'none' else tuple(int(z) for z in a.zooms.split(','))
+    opts = pipeline.Options(lookback_days=a.lookback_days, max_box_cloud=a.max_box_cloud, extra_scenes=a.extra_scenes, zooms=zooms)
     report = {'sites': {}}
     for s in load_sites(a.sites, a.ids):
         client = Client(interval_s=a.interval)
@@ -77,6 +78,16 @@ def cmd_deeplink(a):
     return 0
 
 
+def cmd_sites_from_pn(a):
+    from . import topn
+    doc = topn.build(a.priority, a.solar, a.partitions, a.source, a.limit)
+    with open(a.out, 'w', encoding='utf-8') as f:
+        json.dump(doc, f, indent=1, ensure_ascii=False)
+        f.write('\n')
+    print('sites-from-pn: %s' % json.dumps(doc['counts']))
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog='siteimg')
     sub = ap.add_subparsers(dest='cmd', required=True)
@@ -88,18 +99,28 @@ def main(argv=None):
     b.add_argument('--max-box-cloud', type=float, default=0.10)
     b.add_argument('--extra-scenes', type=int, default=2)
     b.add_argument('--interval', type=float, default=0.5)
+    b.add_argument('--zooms', default='11,12,13,14', help="XYZ tile zooms, or 'none' (the box image alone, for national runs)")
     for n in ('verify', 'index', 'fixture'):
         sub.add_parser(n).add_argument('out')
     d = sub.add_parser('deeplink')
     d.add_argument('--sites', required=True)
     d.add_argument('--ids', default='')
+    t = sub.add_parser('sites-from-pn', help='top REPD ids from Pipeline News files to a sites file')
+    t.add_argument('--priority', required=True, help='prospecting/priority.csv')
+    t.add_argument('--solar', required=True, help='solar1000/manifest.json')
+    t.add_argument('--partitions', required=True, help='data/v9.1/projects folder')
+    t.add_argument('--source', default='Pipeline News (globalgrid2050 uk_renewables_pipeline)')
+    t.add_argument('--limit', type=int, default=2000)
+    t.add_argument('--out', required=True)
     a = ap.parse_args(argv)
     if a.cmd == 'build':
+        if not re.fullmatch(r'none|(1[0-5],)*1[0-5]', a.zooms):
+            raise SystemExit("zooms: 'none' or comma-separated levels 10-15")
         if a.ids and not re.fullmatch(r'[a-z0-9,-]+', a.ids):
             raise SystemExit('ids: lower-case ids and commas only')
         if not 0 < a.max_box_cloud <= 0.5 or not 7 <= a.lookback_days <= 365 or not 0 <= a.extra_scenes <= 4 or a.interval < 0.2:
             raise SystemExit('inputs out of range: max-box-cloud 0-0.5, lookback-days 7-365, extra-scenes 0-4, interval >= 0.2')
-    return {'build': cmd_build, 'verify': cmd_verify, 'index': cmd_index, 'fixture': cmd_fixture, 'deeplink': cmd_deeplink}[a.cmd](a)
+    return {'build': cmd_build, 'verify': cmd_verify, 'index': cmd_index, 'fixture': cmd_fixture, 'deeplink': cmd_deeplink, 'sites-from-pn': cmd_sites_from_pn}[a.cmd](a)
 
 
 if __name__ == '__main__':

@@ -10,7 +10,7 @@ import unittest
 
 import numpy as np
 
-from siteimg import fixture, geo, manifest, pipeline, s1, s2, stac, wayback
+from siteimg import fixture, geo, manifest, pipeline, s1, s2, stac, topn, wayback
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PILOT = os.path.join(HERE, '..', 'sites.pilot.json')
@@ -157,6 +157,28 @@ class Labels(unittest.TestCase):
         self.assertTrue(link.startswith('https://gridatlas.globalgrid2050.com/atlas/?repd_ref=6557&project='))
         keys = [kv.split('=')[0] for kv in link.split('?')[1].split('&')]
         self.assertEqual(keys, ['repd_ref', 'project', 'technology', 'capacity_mw', 'latitude', 'longitude', 'zoom'])
+
+
+class TopFromPipelineNews(unittest.TestCase):
+    def test_union_one_box_per_development_and_honest_gaps(self):
+        d = tempfile.mkdtemp(prefix='siteimg-pn-')
+        self.addCleanup(shutil.rmtree, d, True)
+        with open(os.path.join(d, 'priority.csv'), 'w') as f:
+            f.write('rank,project_id,record_type\n1,REPD-10,renewable_project\n2,REPD-11,renewable_project\n3,REPD-12,renewable_project\n4,REPD-13,renewable_project\n')
+        json.dump({'ids': ['11', '14']}, open(os.path.join(d, 'solar.json'), 'w'))
+        os.makedirs(os.path.join(d, 'parts'))
+        P = lambda r, dev, e, n, tech='solar', geom='valid', refs=(): {'repd_ref': r, 'gg_development_id': dev, 'easting': e, 'northing': n,
+            'geometry_status': geom, 'technology': tech, 'development_repd_refs': list(refs), 'name': 'P' + r, 'capacity_known': True,
+            'capacity_mw': 10.0, 'status': 'Awaiting Construction', 'lifecycle': 'LIVE_PRE_CONSTRUCTION', 'country': 'England'}
+        json.dump({'projects': [P('10', 'D1', 491554, 409765, refs=('10', '11')), P('11', 'D1', 493116, 412070, 'bess', refs=('11', '10')),
+                                P('12', 'D2', None, None, geom='missing'), P('13', 'D3', 400000, 500000, 'wind_offshore'),
+                                P('14', 'D4', 603057, 163995)]}, open(os.path.join(d, 'parts', 'part-001.json'), 'w'))
+        doc = topn.build(os.path.join(d, 'priority.csv'), os.path.join(d, 'solar.json'), os.path.join(d, 'parts'), 'test')
+        self.assertEqual(doc['counts'], {'ids': 5, 'sites': 2, 'unplaced': 1, 'skipped': 1, 'merged_into_a_development_box': 1})
+        self.assertEqual([s['id'] for s in doc['sites']], ['repd-10', 'repd-14'])
+        self.assertEqual(len(doc['sites'][0]['anchors']), 2)
+        self.assertIn('solar-1000', doc['sites'][1]['why_listed'])
+        self.assertIn('no valid REPD point', doc['unplaced'][0]['reason'])
 
 
 class Fixture(unittest.TestCase):

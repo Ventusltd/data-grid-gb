@@ -225,7 +225,7 @@ class Site:
                 png = self.rel('s2', 's2-%s.png' % tag)
                 raster.save_rgba(os.path.join(self.dir, png), rgba)
                 files = [png]
-                if role != 'extra':
+                if role != 'extra' and o.zooms:
                     tdir = self.rel('tiles', 's2-%s' % tag)
                     for t in raster.make_tiles(rgba, self.box, s2.RES_M, os.path.join(self.dir, tdir), o.zooms):
                         files.append(os.path.relpath(t, self.dir).replace(os.sep, '/'))
@@ -235,7 +235,7 @@ class Site:
                 self.views.append(manifest.view(
                     'site:%s:s2:%s' % (self.site['id'], d), 'optical',
                     'Sentinel-2 true colour, captured %s (10 m)%s' % (manifest.human_date(d), (',' + rel_word) if rel_word else ''),
-                    how=('tiles/s2-%s/{z}/{x}/{y}.png (z%d-%d); ' % (tag, o.zooms[0], o.zooms[-1]) if role != 'extra' else '') + png + ' on the box grid',
+                    how=('tiles/s2-%s/{z}/{x}/{y}.png (z%d-%d); ' % (tag, o.zooms[0], o.zooms[-1]) if role != 'extra' and o.zooms else '') + png + ' on the box grid',
                     date=d, date_kind='capture', source={'catalogue': it.get('_endpoint'), 'collection': it.get('collection'), 'item': it['id']},
                     licence='Copernicus Sentinel data terms (free, full and open)', credit=manifest.copernicus_credit(d),
                     files=files, newer_than_basemap=newer,
